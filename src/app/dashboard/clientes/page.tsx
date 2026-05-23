@@ -55,7 +55,7 @@ export default async function ClientesPage({
             Buscá, filtrá y abrí cada cuenta con un clic. Saldo en rojo si te deben; en verde si tienen saldo a favor.
           </p>
         </div>
-        <div className="toolbar-cluster shrink-0">
+        <div className="toolbar-responsive w-full sm:shrink-0">
           <Link href="/dashboard/upload" className="btn-secondary">
             Nueva venta
           </Link>

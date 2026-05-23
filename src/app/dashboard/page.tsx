@@ -61,14 +61,14 @@ export default async function DashboardPage({
           <p className="mt-1 text-xs text-slate-500">
             Creá un cliente o un proveedor para ver métricas. Podés empezar por acá:
           </p>
-          <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-            <Link href="/dashboard/upload" className="btn-primary">
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
+            <Link href="/dashboard/upload" className="btn-primary w-full sm:w-auto">
               Nueva venta (PDF)
             </Link>
-            <Link href="/dashboard/carga" className="btn-secondary">
+            <Link href="/dashboard/carga" className="btn-secondary w-full sm:w-auto">
               Registrar cobro
             </Link>
-            <Link href="/dashboard/clientes" className="btn-link">
+            <Link href="/dashboard/clientes" className="btn-link w-full sm:w-auto text-center">
               Crear primer cliente →
             </Link>
           </div>

@@ -189,6 +189,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
     const [bulkDevolucionOpen, setBulkDevolucionOpen] = useState(false);
     const [bulkDevolverCantidad, setBulkDevolverCantidad] = useState<Record<string, string>>({});
     const [bulkLoading, setBulkLoading] = useState(false);
+    const [filtrosExpanded, setFiltrosExpanded] = useState(false);
 
     const mobileExtraColsClass = showExtraMobileCols ? "" : "hidden md:table-cell";
 
@@ -1027,15 +1028,27 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
           />
         ) : null}
 
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-wrap items-end gap-3">
+        <button
+          type="button"
+          className="btn-tertiary w-full touch-manipulation md:hidden"
+          aria-expanded={filtrosExpanded}
+          onClick={() => setFiltrosExpanded((v) => !v)}
+        >
+          {filtrosExpanded ? "Ocultar filtros" : "Filtros y saldo"}
+        </button>
+
+        <div
+          className={`${filtrosExpanded ? "flex" : "hidden"} flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm md:flex md:flex-row md:items-end md:justify-between`}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-3">
             <div>
               <label className="label-field">Desde</label>
               <input
                 type="date"
                 value={desde}
                 onChange={(e) => setDesde(e.target.value)}
-                className="input-app w-auto min-w-[10rem]"
+                className="input-app w-full min-w-0 sm:w-auto sm:min-w-[10rem]"
               />
             </div>
             <div>
@@ -1044,7 +1057,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                 type="date"
                 value={hasta}
                 onChange={(e) => setHasta(e.target.value)}
-                className="input-app w-auto min-w-[10rem]"
+                className="input-app w-full min-w-0 sm:w-auto sm:min-w-[10rem]"
               />
             </div>
             <div>
@@ -1052,7 +1065,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
               <select
                 value={tipoFiltro}
                 onChange={(e) => setTipoFiltro(e.target.value)}
-                className="select-app min-w-[9rem]"
+                className="select-app w-full min-w-0 sm:min-w-[9rem]"
               >
                 <option value="">Todos</option>
                 {TIPOS_FILTRO.map((t) => (
@@ -1062,9 +1075,10 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                 ))}
               </select>
             </div>
-            <button type="button" onClick={() => void load()} className="btn-tertiary">
+            <button type="button" onClick={() => void load()} className="btn-tertiary w-full sm:w-auto">
               Aplicar filtros
             </button>
+            </div>
             {todoCliente ? (
               <label className="min-w-[min(100%,14rem)] flex-1 sm:max-w-md">
                 <span className="label-field">Buscar en producto / código / comprobante</span>
@@ -1079,9 +1093,9 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
               </label>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             <div
-              className="rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200/80"
+              className="w-full rounded-lg bg-slate-50 px-3 py-2.5 text-sm ring-1 ring-slate-200/80 md:w-auto"
               title={
                 rows.length
                   ? "Recalculado con filas visibles"
@@ -1213,7 +1227,13 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
         ) : null}
 
         {bulkActions && selectedIds.size > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+          <div
+            className={`flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25 ${
+              bulkActions
+                ? "sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 shadow-lg md:static md:shadow-none"
+                : ""
+            }`}
+          >
             <span className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
               {selectedIds.size} seleccionado{selectedIds.size === 1 ? "" : "s"}
             </span>

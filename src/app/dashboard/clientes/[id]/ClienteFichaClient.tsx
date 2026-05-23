@@ -4,7 +4,7 @@ import { ObraMovimientosClient } from "@/app/dashboard/obras/[id]/ObraMovimiento
 import { formatFechaCorta, formatMoneda } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ClienteAccionesMenu } from "@/components/clientes/ClienteAccionesMenu";
+import { ClienteAccionesMenu, ClienteAccionesMobileDock } from "@/components/clientes/ClienteAccionesMenu";
 import { BorrarObraButton } from "@/components/BorrarObraButton";
 import { BorrarComprobanteButton } from "./BorrarComprobanteButton";
 import { MarcarComprobanteButton } from "./MarcarComprobanteButton";
@@ -97,6 +97,12 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const TAB_LABEL_SHORT: Partial<Record<TabId, string>> = {
+  movimientos: "Mov.",
+  pagos: "Pagos",
+  comprobantes: "PDF",
+};
+
 export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
   async function patchEstadoSaldoObra(obraId: string, estadoSaldo: ObraSaldoDTO["estadoSaldo"]) {
     try {
@@ -162,7 +168,7 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
   };
 
   return (
-    <>
+    <div className={tab === "movimientos" ? "" : "page-mobile-dock-pad lg:pb-0"}>
       <nav className="breadcrumb-muted" aria-label="Migas de pan">
         <Link href="/dashboard/clientes">Clientes</Link>
         <span aria-hidden>/</span>
@@ -179,8 +185,7 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
             <span className="mx-1.5">·</span>
             {c.movimientosCount} mov.
           </p>
-          <div
-            className={`stat-kpi max-w-md border-l-[4px] ${
+          <div className={`stat-kpi w-full max-w-md border-l-[4px] sm:max-w-lg ${
               c.saldo > 0
                 ? "border-rose-600 bg-rose-50/30 dark:border-rose-500 dark:bg-rose-950/25"
                 : c.saldo < 0
@@ -204,7 +209,8 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
         <ClienteAccionesMenu clienteId={c.id} nombre={c.nombre} saldo={c.saldo} />
       </header>
 
-      <div className="segmented flex w-full min-w-0 max-w-full touch-pan-x shadow-sm">
+      <div className="sticky-mobile-tabs">
+        <div className="segmented flex w-full min-w-0 max-w-full touch-pan-x shadow-sm snap-x snap-mandatory">
         {tabsWithCounts.map((t) => (
           <button
             key={t.id}
@@ -212,8 +218,9 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
             onClick={() => setTab(t.id)}
             className={`segmented-btn ${tab === t.id ? "segmented-btn-active" : ""}`}
           >
-            <span className="inline-flex items-center gap-2">
-              <span>{t.label}</span>
+            <span className="inline-flex items-center gap-1.5 sm:gap-2">
+              <span className="sm:hidden">{TAB_LABEL_SHORT[t.id] ?? t.label}</span>
+              <span className="hidden sm:inline">{t.label}</span>
               {typeof t.count === "number" ? (
                 <span
                   className={`rounded-full px-2 py-0.5 text-[0.65rem] font-bold tabular-nums ${
@@ -229,6 +236,7 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
             </span>
           </button>
         ))}
+        </div>
       </div>
 
       {tab === "resumen" && (
@@ -460,7 +468,7 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
       )}
 
       {tab === "movimientos" && (
-        <div className="space-y-4">
+        <div className="space-y-4 pb-6 lg:pb-0">
           <p className="text-sm text-slate-600 dark:text-slate-400">
             Ventas, pagos, devoluciones y ajustes. Seleccioná filas para eliminar o registrar devoluciones por cantidad.
           </p>
@@ -698,6 +706,13 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
           telefono={c.telefono}
         />
       )}
-    </>
+
+      <ClienteAccionesMobileDock
+        clienteId={c.id}
+        nombre={c.nombre}
+        saldo={c.saldo}
+        hidden={tab === "movimientos"}
+      />
+    </div>
   );
 }

@@ -241,7 +241,7 @@ export function DashboardClientesClient({
                 autoComplete="off"
               />
             </div>
-            <div className="toolbar-cluster shrink-0">
+            <div className="toolbar-responsive w-full sm:w-auto sm:shrink-0">
               <FiltrosClientesPopup
                 filtro={filtro}
                 orderBy={orderBy}

@@ -99,6 +99,40 @@
     @apply flex flex-wrap items-center gap-x-2 gap-y-2;
   }
 
+  /** Toolbar que en móvil apila botones a ancho completo (targets táctiles ≥44px) */
+  .toolbar-responsive {
+    @apply flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end;
+  }
+
+  .toolbar-responsive > .btn-primary,
+  .toolbar-responsive > .btn-secondary,
+  .toolbar-responsive > .btn-tertiary,
+  .toolbar-responsive > a.btn-primary,
+  .toolbar-responsive > a.btn-secondary,
+  .toolbar-responsive > a.btn-tertiary {
+    @apply min-h-11 w-full touch-manipulation sm:w-auto;
+  }
+
+  .mobile-action-dock {
+    @apply fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 bg-white/95 p-3 shadow-[0_-4px_24px_rgb(15_23_42/0.08)] backdrop-blur-md;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    @apply lg:hidden;
+  }
+
+  .page-mobile-dock-pad {
+    @apply pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0;
+  }
+
+  .sticky-mobile-tabs {
+    @apply sticky top-0 z-20 -mx-3 mb-3 border-b border-slate-200/80 bg-white/95 px-3 py-2 backdrop-blur-md;
+    @apply sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none;
+  }
+
+  .sticky-mobile-toolbar {
+    @apply sticky top-0 z-20 -mx-3 border-b border-slate-200/80 bg-white/95 px-3 py-2 backdrop-blur-md;
+    @apply lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none;
+  }
+
   .section-count {
     @apply rounded-md bg-slate-100 px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums text-slate-600;
   }
@@ -116,7 +150,7 @@
   }
 
   .input-app {
-    @apply h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm;
+    @apply min-h-11 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 shadow-sm;
     @apply placeholder:text-slate-400;
     @apply transition-colors;
     @apply focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20;
@@ -129,7 +163,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-emerald-800/20 bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-800/20 bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm;
     @apply transition-colors hover:bg-emerald-800 active:bg-emerald-900;
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2;
     @apply disabled:pointer-events-none disabled:opacity-50;
@@ -332,7 +366,7 @@
   }
 
   .segmented-btn {
-    @apply shrink-0 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors sm:px-3;
+    @apply shrink-0 min-h-11 whitespace-nowrap rounded-md px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors touch-manipulation sm:px-3;
     @apply hover:bg-white hover:text-slate-900 hover:shadow-sm;
   }
 

@@ -47,7 +47,7 @@ export function ClienteVentasAccionesBar({ clienteId, obraId, gridExtras }: Prop
   }, [optsOpen]);
 
   return (
-    <div className="toolbar-cluster shrink-0">
+    <div className={`toolbar-responsive ${gridExtras ? "sticky-mobile-toolbar" : ""}`}>
       <Link href={uploadHref} className="btn-primary">
         Nueva venta
       </Link>
@@ -70,7 +70,7 @@ export function ClienteVentasAccionesBar({ clienteId, obraId, gridExtras }: Prop
             <div
               id={optsId}
               role="menu"
-              className="absolute right-0 z-50 mt-2 min-w-[14rem] rounded-xl border border-slate-200/90 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-950"
+              className="absolute right-0 z-50 mt-2 min-w-[14rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-slate-200/90 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-950 sm:max-w-none"
             >
               <button
                 type="button"

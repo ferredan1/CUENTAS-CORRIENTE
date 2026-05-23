@@ -8,13 +8,13 @@ type Props = {
   clienteId: string;
   nombre: string;
   saldo: number;
+  className?: string;
 };
 
-export function ClienteAccionesMenu({ clienteId, nombre, saldo }: Props) {
+export function ClienteAccionesMenu({ clienteId, nombre, saldo, className = "" }: Props) {
   const [masOpen, setMasOpen] = useState(false);
   const menuId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
-
   const cargaBase = `/dashboard/carga?clienteId=${clienteId}`;
 
   useEffect(() => {
@@ -34,17 +34,17 @@ export function ClienteAccionesMenu({ clienteId, nombre, saldo }: Props) {
   }, [masOpen]);
 
   return (
-    <div className="toolbar-cluster shrink-0">
+    <div className={`toolbar-responsive hidden lg:flex ${className}`}>
       <Link href={`/dashboard/upload?clienteId=${clienteId}`} className="btn-primary">
         Nueva venta
       </Link>
       <Link href={cargaBase} className="btn-secondary">
         Registrar cobro
       </Link>
-      <div ref={wrapRef} className="relative">
+      <div ref={wrapRef} className="relative w-full sm:w-auto">
         <button
           type="button"
-          className="btn-tertiary"
+          className="btn-tertiary w-full sm:w-auto"
           aria-expanded={masOpen}
           aria-haspopup="menu"
           aria-controls={menuId}
@@ -56,7 +56,7 @@ export function ClienteAccionesMenu({ clienteId, nombre, saldo }: Props) {
           <div
             id={menuId}
             role="menu"
-            className="absolute right-0 z-50 mt-2 min-w-[15rem] overflow-hidden rounded-xl border border-slate-200/90 bg-white py-1 shadow-xl ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-950"
+            className="absolute right-0 z-50 mt-2 min-w-[15rem] overflow-hidden rounded-xl border border-slate-200/90 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-950"
           >
             <Link
               href={`${cargaBase}&tipo=saldo_anterior`}
@@ -100,5 +100,89 @@ export function ClienteAccionesMenu({ clienteId, nombre, saldo }: Props) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+export function ClienteAccionesMobileDock({
+  clienteId,
+  nombre,
+  saldo,
+  hidden,
+}: Props & { hidden?: boolean }) {
+  const [masOpen, setMasOpen] = useState(false);
+  const cargaBase = `/dashboard/carga?clienteId=${clienteId}`;
+
+  if (hidden) return null;
+
+  return (
+    <>
+      {masOpen ? (
+        <button
+          type="button"
+          className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden"
+          aria-label="Cerrar menú"
+          onClick={() => setMasOpen(false)}
+        />
+      ) : null}
+      {masOpen ? (
+        <div
+          className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl lg:hidden dark:border-slate-700 dark:bg-slate-950"
+          role="menu"
+        >
+          <Link
+            href={`${cargaBase}&tipo=saldo_anterior`}
+            className="block px-4 py-3 text-sm font-medium text-slate-800 active:bg-slate-50 dark:text-slate-100"
+            onClick={() => setMasOpen(false)}
+          >
+            Deuda / saldo anterior
+          </Link>
+          <Link
+            href={`${cargaBase}&tipo=devolucion`}
+            className="block px-4 py-3 text-sm text-slate-700 active:bg-slate-50 dark:text-slate-200"
+            onClick={() => setMasOpen(false)}
+          >
+            Devolución manual
+          </Link>
+          <Link
+            href={`/dashboard/clientes/${clienteId}/estado-cuenta`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block px-4 py-3 text-sm text-slate-600 active:bg-slate-50 dark:text-slate-300"
+            onClick={() => setMasOpen(false)}
+          >
+            Estado de cuenta (PDF)
+          </Link>
+          <div className="border-t border-slate-100 px-2 py-1 dark:border-slate-800">
+            <BorrarClienteButton
+              clienteId={clienteId}
+              nombre={nombre}
+              saldo={saldo}
+              alExito="lista-clientes"
+              etiqueta="Eliminar cliente"
+              className="btn-ghost btn-danger-ghost w-full justify-start rounded-lg px-2 py-2.5 text-sm"
+            />
+          </div>
+        </div>
+      ) : null}
+      <nav className="mobile-action-dock grid grid-cols-3 gap-2" aria-label="Acciones rápidas del cliente">
+        <Link
+          href={`/dashboard/upload?clienteId=${clienteId}`}
+          className="btn-primary min-h-11 py-2.5 text-xs font-semibold"
+        >
+          Venta
+        </Link>
+        <Link href={cargaBase} className="btn-secondary min-h-11 py-2.5 text-xs font-semibold">
+          Cobro
+        </Link>
+        <button
+          type="button"
+          className="btn-tertiary min-h-11 border border-slate-200 py-2.5 text-xs font-semibold dark:border-slate-700"
+          aria-expanded={masOpen}
+          onClick={() => setMasOpen((v) => !v)}
+        >
+          Más
+        </button>
+      </nav>
+    </>
   );
 }

@@ -38,9 +38,18 @@ function saldoClasses(saldo: number): string {
 }
 
 function rowBg(saldo: number): string {
-  if (saldo > 0) return "bg-rose-50/50 hover:bg-rose-50/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/35";
-  if (saldo < 0) return "bg-emerald-50/40 hover:bg-emerald-50/70 dark:bg-emerald-950/15 dark:hover:bg-emerald-950/30";
-  return "bg-white hover:bg-slate-50/90 dark:bg-slate-950 dark:hover:bg-slate-900/80";
+  if (saldo > 0) return "bg-rose-50/50 active:bg-rose-50/80 dark:bg-rose-950/20";
+  if (saldo < 0) return "bg-emerald-50/40 active:bg-emerald-50/70 dark:bg-emerald-950/15";
+  return "bg-white active:bg-slate-50/90 dark:bg-slate-950";
+}
+
+function ultimoMov(c: ClienteTablaRow): string {
+  if (c.ultimoMovimientoFecha == null) return "—";
+  return formatFechaCorta(
+    typeof c.ultimoMovimientoFecha === "string"
+      ? c.ultimoMovimientoFecha
+      : c.ultimoMovimientoFecha.toISOString(),
+  );
 }
 
 export function ClientesTable({
@@ -53,50 +62,72 @@ export function ClientesTable({
   const router = useRouter();
 
   return (
-    <div className="table-shell touch-pan-x overflow-hidden rounded-xl border border-slate-200/90 shadow-sm dark:border-slate-800">
-      <table className="table-app w-full min-w-[min(100%,20rem)] lg:min-w-[36rem]">
-        <thead>
-          <tr className="bg-slate-50/95 dark:bg-slate-900/80">
-            <th className="p-3 text-left">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                onClick={() => onOrderByChange("nombre")}
+    <>
+      {/* Lista tipo tarjeta en móvil */}
+      <ul className="divide-y divide-slate-200/90 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm md:hidden dark:divide-slate-800 dark:border-slate-800">
+        {rows.map((c) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left touch-manipulation ${rowBg(c.saldo)}`}
+              onClick={() => router.push(`/dashboard/clientes/${c.id}`)}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{c.nombre}</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {ultimoMov(c) !== "—" ? `Últ. mov. ${ultimoMov(c)}` : "Sin movimientos"}
+                  {c.obrasCount > 0 ? ` · ${c.obrasCount} obra${c.obrasCount === 1 ? "" : "s"}` : ""}
+                </p>
+                {(c.deudaMas90 ?? 0) > 0 ? (
+                  <span className="mt-1.5 inline-flex rounded-md bg-rose-100 px-1.5 py-0.5 text-[0.65rem] font-semibold text-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+                    Deuda +90 d
+                  </span>
+                ) : null}
+              </div>
+              <span
+                className={`shrink-0 rounded-lg px-2.5 py-1.5 font-mono text-sm font-bold tabular-nums ${saldoClasses(c.saldo)}`}
               >
-                Cliente {iconOrder(orderBy, "nombre")}
-              </button>
-            </th>
-            <th className="w-[9rem] p-3 text-right">
-              <button
-                type="button"
-                className="inline-flex w-full items-center justify-end gap-1 text-xs font-bold uppercase tracking-wide text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                onClick={() => onOrderByChange("saldo")}
-              >
-                Saldo {iconOrder(orderBy, "saldo")}
-              </button>
-            </th>
-            <th className="hidden w-[6.5rem] p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 md:table-cell dark:text-slate-400">
-              Últ. mov.
-            </th>
-            <th className="hidden w-[4.5rem] p-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600 lg:table-cell dark:text-slate-400">
-              Obras
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => {
-            const ult =
-              c.ultimoMovimientoFecha != null
-                ? formatFechaCorta(
-                    typeof c.ultimoMovimientoFecha === "string"
-                      ? c.ultimoMovimientoFecha
-                      : c.ultimoMovimientoFecha.toISOString(),
-                  )
-                : "—";
-            return (
+                {formatMoneda(c.saldo)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* Tabla en tablet/desktop */}
+      <p className="mb-2 hidden text-xs text-slate-500 md:block dark:text-slate-400">
+        Orden:{" "}
+        <button type="button" className="font-medium text-emerald-800 hover:underline dark:text-emerald-400" onClick={() => onOrderByChange("nombre")}>
+          nombre {iconOrder(orderBy, "nombre")}
+        </button>
+        {" · "}
+        <button type="button" className="font-medium text-emerald-800 hover:underline dark:text-emerald-400" onClick={() => onOrderByChange("saldo")}>
+          saldo {iconOrder(orderBy, "saldo")}
+        </button>
+      </p>
+      <div className="table-shell hidden touch-pan-x overflow-hidden md:block">
+        <table className="table-app w-full lg:min-w-[36rem]">
+          <thead>
+            <tr className="bg-slate-50/95 dark:bg-slate-900/80">
+              <th className="p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                Cliente
+              </th>
+              <th className="w-[9rem] p-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                Saldo
+              </th>
+              <th className="hidden w-[6.5rem] p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 lg:table-cell dark:text-slate-400">
+                Últ. mov.
+              </th>
+              <th className="hidden w-[4.5rem] p-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600 lg:table-cell dark:text-slate-400">
+                Obras
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
               <tr
                 key={c.id}
-                className={`group cursor-pointer border-b border-slate-100 transition-colors last:border-0 dark:border-slate-800/80 ${rowBg(c.saldo)}`}
+                className={`group cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/80 dark:border-slate-800/80 dark:hover:bg-slate-900/50 ${rowBg(c.saldo)}`}
                 onClick={() => router.push(`/dashboard/clientes/${c.id}`)}
                 title={`Abrir ${c.nombre}`}
               >
@@ -122,19 +153,22 @@ export function ClientesTable({
                     {formatMoneda(c.saldo)}
                   </span>
                 </td>
-                <td className="hidden p-3 text-xs text-slate-600 md:table-cell dark:text-slate-400">{ult}</td>
+                <td className="hidden p-3 text-xs text-slate-600 lg:table-cell dark:text-slate-400">
+                  {ultimoMov(c)}
+                </td>
                 <td className="hidden p-3 text-right text-xs tabular-nums text-slate-600 lg:table-cell dark:text-slate-400">
                   {c.obrasCount}
                 </td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <div ref={sentinelRef} className="h-4 w-full" aria-hidden />
       {loadingMore ? (
         <p className="py-3 text-center text-xs text-slate-500">Cargando más…</p>
       ) : null}
-    </div>
+    </>
   );
 }
