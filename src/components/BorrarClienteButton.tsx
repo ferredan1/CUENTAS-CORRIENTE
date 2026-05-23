@@ -8,8 +8,8 @@ type Props = {
   clienteId: string;
   nombre: string;
   saldo?: number;
-  /** En la ficha del cliente volvemos al panel; en el listado solo refrescamos la página actual. */
-  alExito?: "ir-panel" | "refrescar";
+  /** Tras borrar: panel home, lista de clientes o solo refresh. */
+  alExito?: "ir-panel" | "lista-clientes" | "refrescar";
   className?: string;
   etiqueta?: string;
 };
@@ -38,6 +38,8 @@ export function BorrarClienteButton({
       if (!res.ok) throw new Error(data.error ?? "No se pudo borrar");
       if (alExito === "ir-panel") {
         router.push("/dashboard");
+      } else if (alExito === "lista-clientes") {
+        router.push("/dashboard/clientes");
       }
       router.refresh();
       setOpen(false);

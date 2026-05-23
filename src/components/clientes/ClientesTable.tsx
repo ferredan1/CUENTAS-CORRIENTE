@@ -1,13 +1,9 @@
 "use client";
 
-import { BorrarClienteButton } from "@/components/BorrarClienteButton";
-import { EstadoGestionCuentaCell } from "@/components/clientes/EstadoGestionCuentaCell";
 import { formatFechaCorta, formatMoneda } from "@/lib/format";
 import type { OrdenClientesTabla } from "@/types/clientes-tabla";
-import type { EstadoGestionCuenta } from "@prisma/client";
 import type { EstadoCobranza } from "@/components/ClienteCobranzaBadge";
-import Link from "next/link";
-import { useRef } from "react";
+import { useRouter } from "next/navigation";
 
 export type ClienteTablaRow = {
   id: string;
@@ -18,13 +14,8 @@ export type ClienteTablaRow = {
   saldo: number;
   deudaMas90?: number;
   estadoCobranza?: EstadoCobranza;
-  estadoGestionCuenta: EstadoGestionCuenta;
-  obrasEstado: { id: string; nombre: string; estadoGestionCuenta: EstadoGestionCuenta }[];
-  /** Conservado por compatibilidad con la API; no se muestra en la tabla. */
-  diasSinPagar?: number | null;
-  saldoVencido60: number;
-  ultimoMovimientoFecha: string | Date | null;
   obrasCount: number;
+  ultimoMovimientoFecha: string | Date | null;
 };
 
 type Props = {
@@ -33,15 +24,23 @@ type Props = {
   onOrderByChange: (o: OrdenClientesTabla) => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
   loadingMore: boolean;
-  /** Tras guardar estado (cliente u obra), recarga filas desde la API (el estado local no sigue a `router.refresh()`). */
-  onEstadoGestionGuardado?: () => void | Promise<void>;
-  /** En la vista previa del dashboard se oculta; en Clientes completo se muestra. */
-  showEstadoCuentaColumn?: boolean;
 };
 
 function iconOrder(active: OrdenClientesTabla, col: OrdenClientesTabla): string {
   if (active !== col) return "↕";
   return "↓";
+}
+
+function saldoClasses(saldo: number): string {
+  if (saldo > 0) return "bg-rose-100/90 text-rose-900 dark:bg-rose-950/40 dark:text-rose-100";
+  if (saldo < 0) return "bg-emerald-100/80 text-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200";
+  return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200";
+}
+
+function rowBg(saldo: number): string {
+  if (saldo > 0) return "bg-rose-50/50 hover:bg-rose-50/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/35";
+  if (saldo < 0) return "bg-emerald-50/40 hover:bg-emerald-50/70 dark:bg-emerald-950/15 dark:hover:bg-emerald-950/30";
+  return "bg-white hover:bg-slate-50/90 dark:bg-slate-950 dark:hover:bg-slate-900/80";
 }
 
 export function ClientesTable({
@@ -50,50 +49,38 @@ export function ClientesTable({
   onOrderByChange,
   sentinelRef,
   loadingMore,
-  onEstadoGestionGuardado,
-  showEstadoCuentaColumn = true,
 }: Props) {
-  const tableWrapRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   return (
-    <div ref={tableWrapRef} className="table-shell touch-pan-x">
-      <table
-        className={`table-app table-fixed w-full max-w-full min-w-[min(100%,36rem)] ${showEstadoCuentaColumn ? "lg:min-w-[56rem]" : "lg:min-w-[480px]"}`}
-      >
-        <colgroup>
-          <col className={showEstadoCuentaColumn ? "w-[25%]" : "w-[32%]"} />
-          <col className="w-[8.75rem]" />
-          <col className="hidden w-[5.5rem] md:table-column" />
-          {showEstadoCuentaColumn ? <col className="w-[22%]" /> : null}
-          <col className={showEstadoCuentaColumn ? "w-[10.5rem]" : "w-[9rem]"} />
-        </colgroup>
+    <div className="table-shell touch-pan-x overflow-hidden rounded-xl border border-slate-200/90 shadow-sm dark:border-slate-800">
+      <table className="table-app w-full min-w-[min(100%,20rem)] lg:min-w-[36rem]">
         <thead>
-          <tr>
-            <th className="max-w-0 p-2 sm:p-3">
+          <tr className="bg-slate-50/95 dark:bg-slate-900/80">
+            <th className="p-3 text-left">
               <button
                 type="button"
-                className="inline-flex max-w-full items-center gap-1 truncate text-left hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 onClick={() => onOrderByChange("nombre")}
-                title="Ordenar por nombre"
               >
-                Cliente <span className="shrink-0 text-slate-500 dark:text-slate-400">{iconOrder(orderBy, "nombre")}</span>
+                Cliente {iconOrder(orderBy, "nombre")}
               </button>
             </th>
-            <th className="w-[8.75rem] shrink-0 p-2 text-right sm:p-3">
+            <th className="w-[9rem] p-3 text-right">
               <button
                 type="button"
-                className="inline-flex w-full items-center justify-end gap-1 hover:underline"
+                className="inline-flex w-full items-center justify-end gap-1 text-xs font-bold uppercase tracking-wide text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 onClick={() => onOrderByChange("saldo")}
-                title="Ordenar por saldo"
               >
-                Saldo <span className="text-slate-500 dark:text-slate-400">{iconOrder(orderBy, "saldo")}</span>
+                Saldo {iconOrder(orderBy, "saldo")}
               </button>
             </th>
-            <th className="hidden w-[5.5rem] whitespace-nowrap p-2 md:table-cell sm:p-3">Últ. mov.</th>
-            {showEstadoCuentaColumn ? (
-              <th className="p-2 sm:p-3">Estado de cuenta</th>
-            ) : null}
-            <th className="p-2 text-right sm:p-3"> </th>
+            <th className="hidden w-[6.5rem] p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 md:table-cell dark:text-slate-400">
+              Últ. mov.
+            </th>
+            <th className="hidden w-[4.5rem] p-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600 lg:table-cell dark:text-slate-400">
+              Obras
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -109,74 +96,35 @@ export function ClientesTable({
             return (
               <tr
                 key={c.id}
-                className={`group border-b border-slate-100 transition-colors ${
-                  c.saldo > 0
-                    ? "bg-rose-50/60 dark:bg-rose-950/30"
-                    : c.saldo < 0
-                      ? "bg-emerald-50/45 dark:bg-emerald-950/25"
-                      : "bg-white dark:bg-slate-950"
-                }`}
+                className={`group cursor-pointer border-b border-slate-100 transition-colors last:border-0 dark:border-slate-800/80 ${rowBg(c.saldo)}`}
+                onClick={() => router.push(`/dashboard/clientes/${c.id}`)}
+                title={`Abrir ${c.nombre}`}
               >
-                <td className="max-w-0 align-top p-2 sm:p-3">
-                  <div className="truncate font-medium text-slate-900 dark:text-slate-100" title={c.nombre}>
+                <td className="p-3">
+                  <div className="font-semibold text-slate-900 group-hover:text-emerald-800 dark:text-slate-100 dark:group-hover:text-emerald-400">
                     {c.nombre}
                   </div>
                   {[c.cuit, c.telefono].filter(Boolean).length > 0 ? (
-                    <div className="truncate text-[0.65rem] text-slate-600 dark:text-slate-300" title={[c.cuit, c.telefono].filter(Boolean).join(" · ")}>
+                    <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                       {[c.cuit, c.telefono].filter(Boolean).join(" · ")}
                     </div>
                   ) : null}
+                  {(c.deudaMas90 ?? 0) > 0 ? (
+                    <span className="mt-1.5 inline-flex rounded-md bg-rose-100 px-1.5 py-0.5 text-[0.65rem] font-semibold text-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+                      +90 d
+                    </span>
+                  ) : null}
                 </td>
-                <td className="w-[8.75rem] shrink-0 p-2 text-right align-top sm:p-3">
+                <td className="p-3 text-right">
                   <span
-                    className={`inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-mono text-sm tabular-nums font-semibold ${
-                      c.saldo > 0
-                        ? "bg-rose-100/90 text-rose-900 dark:bg-rose-950/40 dark:text-rose-100"
-                        : c.saldo < 0
-                          ? "bg-emerald-100/80 text-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    }`}
+                    className={`inline-flex rounded-lg px-2.5 py-1 font-mono text-sm font-bold tabular-nums ${saldoClasses(c.saldo)}`}
                   >
-                    <span>{formatMoneda(c.saldo)}</span>
+                    {formatMoneda(c.saldo)}
                   </span>
                 </td>
-                <td className="hidden w-[5.5rem] whitespace-nowrap p-2 text-xs text-slate-700 dark:text-slate-300 md:table-cell sm:p-3">
-                  {ult}
-                </td>
-                {showEstadoCuentaColumn ? (
-                  <td className="max-w-0 align-top p-2 sm:p-3">
-                    <EstadoGestionCuentaCell
-                      clienteId={c.id}
-                      estadoCliente={c.estadoGestionCuenta}
-                      obras={c.obrasEstado}
-                      onGuardado={onEstadoGestionGuardado}
-                    />
-                  </td>
-                ) : null}
-                <td className="align-top p-2 text-right sm:p-3">
-                  <div className="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
-                    <Link
-                      href={`/dashboard/clientes/${c.id}/estado-cuenta`}
-                      className="btn-secondary inline-flex min-h-9 shrink-0 items-center px-2.5 py-1.5 text-[0.65rem] sm:h-8 sm:py-0"
-                      prefetch
-                    >
-                      Cuenta
-                    </Link>
-                    <Link
-                      href={`/dashboard/clientes/${c.id}`}
-                      className="btn-tertiary inline-flex min-h-9 shrink-0 items-center px-2.5 py-1.5 text-[0.65rem] sm:h-8 sm:py-0"
-                      prefetch
-                    >
-                      Ficha
-                    </Link>
-                    <BorrarClienteButton
-                      clienteId={c.id}
-                      nombre={c.nombre}
-                      alExito="refrescar"
-                      etiqueta="✕"
-                      className="btn-secondary inline-flex min-h-9 shrink-0 border-slate-200 px-2.5 py-1.5 text-[0.65rem] text-slate-600 hover:border-rose-300 hover:text-rose-600 dark:text-slate-400 sm:h-8 sm:py-0"
-                    />
-                  </div>
+                <td className="hidden p-3 text-xs text-slate-600 md:table-cell dark:text-slate-400">{ult}</td>
+                <td className="hidden p-3 text-right text-xs tabular-nums text-slate-600 lg:table-cell dark:text-slate-400">
+                  {c.obrasCount}
                 </td>
               </tr>
             );
@@ -185,7 +133,7 @@ export function ClientesTable({
       </table>
       <div ref={sentinelRef} className="h-4 w-full" aria-hidden />
       {loadingMore ? (
-        <p className="py-2 text-center text-xs text-slate-500">Cargando más…</p>
+        <p className="py-3 text-center text-xs text-slate-500">Cargando más…</p>
       ) : null}
     </div>
   );

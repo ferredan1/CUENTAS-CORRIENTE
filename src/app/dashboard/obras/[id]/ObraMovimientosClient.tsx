@@ -144,10 +144,12 @@ export type ObraMovimientosClientProps =
       clienteId: string;
       saldoObra: number;
       todoCliente: true;
+      bulkActions?: boolean;
     };
 
 export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
     const todoCliente = "todoCliente" in props && props.todoCliente === true;
+    const bulkActions = todoCliente && "bulkActions" in props && props.bulkActions === true;
     const sinObra = !todoCliente && "sinObra" in props && props.sinObra === true;
     const obraId = !todoCliente && !sinObra ? props.obraId : undefined;
     const clienteId = props.clienteId;
@@ -181,6 +183,11 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
     const [marcarPagoLoading, setMarcarPagoLoading] = useState(false);
     const [modalPagoParcialOpen, setModalPagoParcialOpen] = useState(false);
     const [busquedaProducto, setBusquedaProducto] = useState("");
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+    const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+    const [bulkDevolucionOpen, setBulkDevolucionOpen] = useState(false);
+    const [bulkDevolverCantidad, setBulkDevolverCantidad] = useState<Record<string, string>>({});
+    const [bulkLoading, setBulkLoading] = useState(false);
 
     const mobileExtraColsClass = showExtraMobileCols ? "" : "hidden md:table-cell";
 
@@ -247,6 +254,119 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
     }, [rows, busquedaProducto, todoCliente]);
 
     const segments = useMemo(() => buildSegments(rowsVisibles), [rowsVisibles]);
+
+    const selectedRows = useMemo(
+      () => rows.filter((r) => selectedIds.has(r.id)),
+      [rows, selectedIds],
+    );
+
+    const selectedVentasDevolvibles = useMemo(
+      () =>
+        selectedRows.filter((r) => {
+          if (r.tipo !== "venta") return false;
+          const pend = Number(r.saldoPendiente ?? r.total ?? 0);
+          return pend > 0.0001;
+        }),
+      [selectedRows],
+    );
+
+    const visibleIds = useMemo(() => rowsVisibles.map((r) => r.id), [rowsVisibles]);
+    const allVisibleSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+    function toggleSelect(id: string) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    }
+
+    function toggleSelectAllVisible() {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (allVisibleSelected) {
+          for (const id of visibleIds) next.delete(id);
+        } else {
+          for (const id of visibleIds) next.add(id);
+        }
+        return next;
+      });
+    }
+
+    function clearSelection() {
+      setSelectedIds(new Set());
+      setBulkDeleteConfirm(false);
+      setBulkDevolucionOpen(false);
+      setBulkDevolverCantidad({});
+    }
+
+    async function bulkDeleteSelected() {
+      if (selectedIds.size === 0) return;
+      setBulkLoading(true);
+      setErr(null);
+      try {
+        const ids = [...selectedIds];
+        for (const id of ids) {
+          const res = await fetch(`/api/movimientos/${id}`, { method: "DELETE" });
+          if (!res.ok) {
+            const data = (await res.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(data?.error ?? `No se pudo eliminar el movimiento ${id}`);
+          }
+        }
+        clearSelection();
+        await load();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Error");
+      } finally {
+        setBulkLoading(false);
+        setBulkDeleteConfirm(false);
+      }
+    }
+
+    async function bulkDevolverSelected() {
+      if (selectedVentasDevolvibles.length === 0) return;
+      setBulkLoading(true);
+      setErr(null);
+      try {
+        for (const r of selectedVentasDevolvibles) {
+          const pendienteCantidad = cantidadPendienteVenta(r);
+          const cantRaw = bulkDevolverCantidad[r.id] ?? String(pendienteCantidad);
+          const cant = Number(String(cantRaw).replace(",", "."));
+          if (!Number.isFinite(cant) || !(cant > 0)) {
+            throw new Error(`Cantidad inválida en «${r.descripcion.slice(0, 40)}»`);
+          }
+          if (cant - pendienteCantidad > 0.000001) {
+            throw new Error(`La cantidad supera lo pendiente en «${r.descripcion.slice(0, 40)}»`);
+          }
+          const res = await fetch(`/api/movimientos/${encodeURIComponent(r.id)}/devolucion`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cantidad: cant }),
+          });
+          const data = (await res.json().catch(() => null)) as { error?: string } | null;
+          if (!res.ok) throw new Error(data?.error ?? "No se pudo registrar la devolución");
+        }
+        clearSelection();
+        await load();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Error");
+      } finally {
+        setBulkLoading(false);
+        setBulkDevolucionOpen(false);
+      }
+    }
+
+    useEffect(() => {
+      setSelectedIds((prev) => {
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (rows.some((r) => r.id === id)) next.add(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
+    }, [rows]);
 
     const load = useCallback(async () => {
       setLoading(true);
@@ -384,7 +504,11 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
     }
 
     const colCount =
-      (showChequeCols ? 12 : 8) + (showNotasCols ? 1 : 0) + (todoCliente ? 1 : 0);
+      (bulkActions ? 1 : 0) +
+      (showChequeCols ? 12 : 8) +
+      (showNotasCols ? 1 : 0) +
+      (todoCliente ? 1 : 0) +
+      (bulkActions ? 0 : 1);
 
     async function confirmMarcarPagoDesdeGrilla() {
       if (!marcarPagoRow) return;
@@ -458,7 +582,21 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
             ? "bg-amber-50/50 dark:bg-amber-950/20"
             : "hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20";
       return (
-        <tr key={rowKey(r)} className={`${baseRow} ${rowBg}`}>
+        <tr
+          key={rowKey(r)}
+          className={`${baseRow} ${rowBg} ${bulkActions && selectedIds.has(r.id) ? "ring-1 ring-inset ring-emerald-500/40" : ""}`}
+        >
+          {bulkActions ? (
+            <td className="w-10 border-r border-slate-100 p-2 text-center align-middle">
+              <input
+                type="checkbox"
+                className="size-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                checked={selectedIds.has(r.id)}
+                aria-label={`Seleccionar ${r.descripcion.slice(0, 40)}`}
+                onChange={() => toggleSelect(r.id)}
+              />
+            </td>
+          ) : null}
           <td className="border-r border-slate-100 p-0">
             <input
               type="date"
@@ -669,6 +807,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
           <td className="min-w-[7rem] border-r border-slate-100 px-3 py-2 text-right font-mono text-xs tabular-nums text-slate-800 whitespace-nowrap lg:w-32 xl:w-36">
             {formatMoneda(r.total)}
           </td>
+          {!bulkActions ? (
           <td className="min-w-[9.5rem] border-l border-slate-200/70 bg-white p-1.5 text-right align-middle lg:w-40 xl:w-44">
             <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1.5">
               <button
@@ -858,6 +997,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
               )}
             </div>
           </td>
+          ) : null}
         </tr>
       );
     }
@@ -1097,6 +1237,128 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
           </div>
         ) : null}
 
+        {bulkActions && selectedIds.size > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+            <span className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
+              {selectedIds.size} seleccionado{selectedIds.size === 1 ? "" : "s"}
+            </span>
+            <button type="button" className="btn-tertiary text-xs" onClick={clearSelection} disabled={bulkLoading}>
+              Deseleccionar
+            </button>
+            {bulkDeleteConfirm ? (
+              <>
+                <span className="text-xs text-rose-800">¿Eliminar {selectedIds.size} movimiento(s)?</span>
+                <button
+                  type="button"
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                  disabled={bulkLoading}
+                  onClick={() => void bulkDeleteSelected()}
+                >
+                  {bulkLoading ? "Eliminando…" : "Confirmar"}
+                </button>
+                <button
+                  type="button"
+                  className="btn-tertiary text-xs"
+                  disabled={bulkLoading}
+                  onClick={() => setBulkDeleteConfirm(false)}
+                >
+                  Cancelar
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn-secondary text-xs text-rose-700 ring-rose-200 hover:bg-rose-50"
+                disabled={bulkLoading}
+                onClick={() => {
+                  setBulkDevolucionOpen(false);
+                  setBulkDeleteConfirm(true);
+                }}
+              >
+                Eliminar
+              </button>
+            )}
+            {selectedVentasDevolvibles.length > 0 ? (
+              <button
+                type="button"
+                className="btn-secondary text-xs text-amber-900 ring-amber-200 hover:bg-amber-50"
+                disabled={bulkLoading}
+                onClick={() => {
+                  setBulkDeleteConfirm(false);
+                  setBulkDevolucionOpen(true);
+                  setBulkDevolverCantidad((prev) => {
+                    const next = { ...prev };
+                    for (const r of selectedVentasDevolvibles) {
+                      if (next[r.id] == null) next[r.id] = String(cantidadPendienteVenta(r));
+                    }
+                    return next;
+                  });
+                }}
+              >
+                Devolver ({selectedVentasDevolvibles.length})
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {bulkActions && bulkDevolucionOpen && selectedVentasDevolvibles.length > 0 ? (
+          <div className="card-compact space-y-3 border-amber-200/80 bg-amber-50/40 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+              Devolución de mercadería — indicá cantidad por ítem
+            </p>
+            <ul className="space-y-2">
+              {selectedVentasDevolvibles.map((r) => {
+                const maxCant = cantidadPendienteVenta(r);
+                return (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200/70 bg-white px-3 py-2 text-sm dark:border-amber-800/50 dark:bg-slate-950"
+                  >
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
+                      {r.descripcion.slice(0, 60)}
+                      {r.comprobante ? (
+                        <span className="ml-1 font-mono text-xs text-slate-500">({r.comprobante})</span>
+                      ) : null}
+                    </span>
+                    <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                      Cant.
+                      <input
+                        type="number"
+                        min={0.0001}
+                        step={0.0001}
+                        value={bulkDevolverCantidad[r.id] ?? String(maxCant)}
+                        onChange={(e) =>
+                          setBulkDevolverCantidad((prev) => ({ ...prev, [r.id]: e.target.value }))
+                        }
+                        className="w-24 rounded-lg border border-amber-300 bg-white px-2 py-1 font-mono text-xs tabular-nums"
+                      />
+                      <span className="text-slate-400">/ {maxCant.toFixed(4)}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="btn-tertiary text-xs"
+                disabled={bulkLoading}
+                onClick={() => setBulkDevolucionOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs"
+                disabled={bulkLoading}
+                onClick={() => void bulkDevolverSelected()}
+              >
+                {bulkLoading ? "Registrando…" : "Confirmar devoluciones"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {err && (
           <p className="alert-error" role="alert">
             {err}
@@ -1115,6 +1377,17 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
             <table className="excel-table w-full min-w-full max-w-full border-collapse text-xs md:min-w-[44rem] lg:table-fixed">
               <thead>
                 <tr>
+                  {bulkActions ? (
+                    <th className="w-10 border-b border-r border-slate-200 bg-slate-50 p-2 dark:border-slate-700">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-slate-300 text-emerald-600"
+                        checked={allVisibleSelected}
+                        aria-label="Seleccionar filas visibles"
+                        onChange={toggleSelectAllVisible}
+                      />
+                    </th>
+                  ) : null}
                   <th className="border-b border-slate-200 bg-slate-50 p-2 text-left text-[0.65rem] font-semibold uppercase tracking-wide text-slate-600 border-r border-slate-200 lg:w-36 xl:w-40">
                     Fecha
                   </th>
@@ -1170,9 +1443,11 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                   <th className="border-b border-slate-200 bg-slate-50 p-2 text-left text-[0.65rem] font-semibold uppercase tracking-wide text-slate-600 border-r border-slate-200 lg:w-32 xl:w-36">
                     Total
                   </th>
-                  <th className="border-b border-slate-200 bg-slate-50 p-2 text-left text-[0.65rem] font-semibold uppercase tracking-wide text-slate-600 lg:w-40 xl:w-44 last:border-r-0">
-                    <span title="Historial, devolución, eliminar">Acc.</span>
-                  </th>
+                  {!bulkActions ? (
+                    <th className="border-b border-slate-200 bg-slate-50 p-2 text-left text-[0.65rem] font-semibold uppercase tracking-wide text-slate-600 lg:w-40 xl:w-44 last:border-r-0">
+                      <span title="Historial, devolución, eliminar">Acc.</span>
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>

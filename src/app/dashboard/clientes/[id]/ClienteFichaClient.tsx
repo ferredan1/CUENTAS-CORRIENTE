@@ -4,7 +4,7 @@ import { ObraMovimientosClient } from "@/app/dashboard/obras/[id]/ObraMovimiento
 import { formatFechaCorta, formatMoneda } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BorrarClienteButton } from "@/components/BorrarClienteButton";
+import { ClienteAccionesMenu } from "@/components/clientes/ClienteAccionesMenu";
 import { BorrarObraButton } from "@/components/BorrarObraButton";
 import { BorrarComprobanteButton } from "./BorrarComprobanteButton";
 import { MarcarComprobanteButton } from "./MarcarComprobanteButton";
@@ -90,7 +90,6 @@ const TABS = [
   { id: "resumen" as const, label: "Resumen" },
   { id: "movimientos" as const, label: "Movimientos" },
   { id: "pagos" as const, label: "Historial de pagos" },
-  { id: "devoluciones" as const, label: "Devoluciones" },
   { id: "comprobantes" as const, label: "Comprobantes" },
   { id: "obras" as const, label: "Obras" },
   { id: "datos" as const, label: "Datos" },
@@ -126,7 +125,6 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
     const counts: Partial<Record<TabId, number>> = {
       movimientos: c.movimientosCount,
       pagos: c.historialPagos.length,
-      devoluciones: c.devoluciones.length,
       comprobantes: c.archivos.length,
       obras: c.obrasConSaldo.length,
     };
@@ -136,7 +134,6 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
     }));
   }, [
     c.archivos.length,
-    c.devoluciones.length,
     c.historialPagos.length,
     c.movimientosCount,
     c.obrasConSaldo.length,
@@ -167,51 +164,47 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
   return (
     <>
       <nav className="breadcrumb-muted" aria-label="Migas de pan">
-        <Link href="/dashboard">Clientes</Link>
+        <Link href="/dashboard/clientes">Clientes</Link>
         <span aria-hidden>/</span>
-        <span className="text-slate-600">{c.nombre}</span>
+        <span className="text-slate-600 dark:text-slate-300">{c.nombre}</span>
       </nav>
 
-      <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="page-title">{c.nombre}</h1>
-          <p className="mt-1.5 text-xs font-medium text-slate-600">
+      <header className="flex flex-col gap-5 border-b border-slate-200/80 pb-6 lg:flex-row lg:items-start lg:justify-between dark:border-slate-800">
+        <div className="min-w-0 flex-1 space-y-3">
+          <h1 className="page-title truncate">{c.nombre}</h1>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="capitalize">{c.tipo}</span>
-            <span className="mx-1.5 font-normal text-slate-300">·</span>
-            <span>{c.obrasConSaldo.length} obra{c.obrasConSaldo.length === 1 ? "" : "s"}</span>
-            <span className="mx-1.5 font-normal text-slate-300">·</span>
-            <span>{c.archivos.length} comprobante{c.archivos.length === 1 ? "" : "s"}</span>
-            <span className="mx-1.5 font-normal text-slate-300">·</span>
-            <span>{c.movimientosCount} movimientos</span>
+            <span className="mx-1.5">·</span>
+            {c.obrasConSaldo.length} obra{c.obrasConSaldo.length === 1 ? "" : "s"}
+            <span className="mx-1.5">·</span>
+            {c.movimientosCount} mov.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/dashboard/upload?clienteId=${c.id}`} className="btn-secondary">
-            Nueva venta
-          </Link>
-          <Link href={`/dashboard/carga?clienteId=${c.id}`} className="btn-primary">
-            Registrar movimiento
-          </Link>
-          <Link
-            href={`/dashboard/clientes/${c.id}/estado-cuenta`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-tertiary"
+          <div
+            className={`stat-kpi max-w-md border-l-[4px] ${
+              c.saldo > 0
+                ? "border-rose-600 bg-rose-50/30 dark:border-rose-500 dark:bg-rose-950/25"
+                : c.saldo < 0
+                  ? "border-emerald-600 bg-emerald-50/25 dark:border-emerald-500 dark:bg-emerald-950/20"
+                  : "border-slate-300"
+            }`}
           >
-            Estado de cuenta
-          </Link>
-          <div className="mt-1 w-full border-t border-slate-200 pt-3 lg:mt-0 lg:w-auto lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
-            <BorrarClienteButton
-              clienteId={c.id}
-              nombre={c.nombre}
-              saldo={c.saldo}
-              className="btn-ghost btn-danger-ghost text-sm opacity-90 hover:opacity-100"
-            />
+            <p className="stat-kpi-label">Saldo de cuenta</p>
+            <p
+              className={`stat-kpi-value ${
+                c.saldo > 0 ? "text-rose-700 dark:text-rose-300" : c.saldo < 0 ? "text-emerald-700 dark:text-emerald-300" : ""
+              }`}
+            >
+              {formatMoneda(c.saldo)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {c.saldo > 0 ? "El cliente te debe" : c.saldo < 0 ? "Saldo a favor del cliente" : "Sin saldo pendiente"}
+            </p>
           </div>
         </div>
+        <ClienteAccionesMenu clienteId={c.id} nombre={c.nombre} saldo={c.saldo} />
       </header>
 
-      <div className="segmented flex w-full min-w-0 max-w-full touch-pan-x">
+      <div className="segmented flex w-full min-w-0 max-w-full touch-pan-x shadow-sm">
         {tabsWithCounts.map((t) => (
           <button
             key={t.id}
@@ -377,17 +370,6 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
 
           <section className="space-y-3">
             <div className="section-header border-0 pb-0">
-              <h2 className="section-title">Productos y movimientos</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Todas las obras y sin obra. Podés marcar devolución (camión) o ir a la pestaña «Movimientos» para la
-                misma grilla completa.
-              </p>
-            </div>
-            <ObraMovimientosClient todoCliente clienteId={c.id} saldoObra={c.saldo} />
-          </section>
-
-          <section className="space-y-3">
-            <div className="section-header border-0 pb-0">
               <h2 className="section-title">Obras activas</h2>
             </div>
             <div className="table-shell">
@@ -479,10 +461,10 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
 
       {tab === "movimientos" && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Todos los movimientos del cliente (todas las obras y sin obra). Podés registrar movimientos desde acá.
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Ventas, pagos, devoluciones y ajustes. Seleccioná filas para eliminar o registrar devoluciones por cantidad.
           </p>
-          <ObraMovimientosClient todoCliente clienteId={c.id} saldoObra={c.saldo} />
+          <ObraMovimientosClient todoCliente clienteId={c.id} saldoObra={c.saldo} bulkActions />
         </div>
       )}
 
@@ -562,56 +544,6 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
             </Link>
             .
           </p>
-        </div>
-      )}
-
-      {tab === "devoluciones" && (
-        <div className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Devoluciones de mercadería registradas desde la grilla de movimientos (botón en cada línea de venta con
-            saldo pendiente). También podés cargar una devolución manual desde{" "}
-            <Link href={`/dashboard/carga?clienteId=${c.id}&tipo=devolucion`} className="link-app">
-              Cargar devolución manual
-            </Link>
-            .
-          </p>
-          <div className="table-shell overflow-x-auto">
-            <table className="table-app min-w-[36rem]">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th className="text-right">Importe</th>
-                  <th>Comprobante</th>
-                  <th>Obra</th>
-                  <th>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.devoluciones.map((d) => (
-                  <tr key={d.id}>
-                    <td className="whitespace-nowrap text-slate-600">{formatFechaCorta(d.fecha)}</td>
-                    <td className="text-right font-mono text-sm font-semibold tabular-nums text-amber-900">
-                      −{formatMoneda(d.total)}
-                    </td>
-                    <td className="max-w-[8rem] truncate font-mono text-xs tabular-nums text-slate-700">
-                      {d.comprobante ?? "—"}
-                    </td>
-                    <td className="max-w-[7rem] truncate text-slate-600">{d.obra?.nombre ?? "—"}</td>
-                    <td className="max-w-[24rem] truncate text-sm text-slate-600" title={d.descripcion}>
-                      {d.descripcion}
-                    </td>
-                  </tr>
-                ))}
-                {c.devoluciones.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-10 text-center text-slate-500">
-                      Sin devoluciones registradas.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 

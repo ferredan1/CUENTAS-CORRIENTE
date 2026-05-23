@@ -29,10 +29,6 @@ function embedRow(
     saldo: c.saldo,
     deudaMas90: c.deudaMas90,
     estadoCobranza: c.estadoCobranza,
-    estadoGestionCuenta: c.estadoGestionCuenta,
-    obrasEstado: c.obrasEstado,
-    diasSinPagar: c.diasSinPagar,
-    saldoVencido60: c.saldoVencido60,
     ultimoMovimientoFecha: c.ultimoMovimientoFecha?.toISOString() ?? null,
     obrasCount: c.obrasCount,
   };
@@ -232,7 +228,6 @@ export default async function DashboardPage({
                 initialNextCursor={paginaClientes.nextCursor}
                 showCargarPagoButton={false}
                 hideSearchBar
-                showEstadoCuentaColumn={false}
               />
             </div>
           </section>

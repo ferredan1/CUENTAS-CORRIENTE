@@ -5,7 +5,6 @@ import {
   parseFiltroClientesTabla,
   parseOrdenClientesTabla,
 } from "@/services/clientes";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardClientesClient } from "../DashboardClientesClient";
 import { NuevoClienteToggle } from "./NuevoClienteToggle";
@@ -22,10 +21,6 @@ function toTablaRow(
     saldo: c.saldo,
     deudaMas90: c.deudaMas90,
     estadoCobranza: c.estadoCobranza,
-    estadoGestionCuenta: c.estadoGestionCuenta,
-    obrasEstado: c.obrasEstado,
-    diasSinPagar: c.diasSinPagar,
-    saldoVencido60: c.saldoVencido60,
     ultimoMovimientoFecha: c.ultimoMovimientoFecha?.toISOString() ?? null,
     obrasCount: c.obrasCount,
   };
@@ -52,19 +47,14 @@ export default async function ClientesPage({
 
   return (
     <div className="page-shell space-y-6">
-      <header className="flex flex-col gap-3 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
         <div>
           <h1 className="page-title">Clientes</h1>
           <p className="page-subtitle-quiet max-w-xl">
-            Filtros rápidos, columnas de cobranza y scroll infinito. Orden y filtro se aplican en el servidor.
+            Buscá, filtrá y abrí cada cuenta con un clic. Saldo en rojo si te deben; en verde si tienen saldo a favor.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <NuevoClienteToggle />
-          <Link href="/dashboard/carga" className="btn-secondary" prefetch={false}>
-            Registrar cobro
-          </Link>
-        </div>
+        <NuevoClienteToggle />
       </header>
 
       <DashboardClientesClient
