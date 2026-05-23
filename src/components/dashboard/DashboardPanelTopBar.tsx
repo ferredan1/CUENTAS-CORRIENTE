@@ -14,8 +14,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 }
 
 /**
- * Búsqueda global del panel: sincroniza `?q=` con el servidor para que la vista previa de clientes
- * use el mismo criterio sin duplicar el input debajo.
+ * Búsqueda del panel: redirige a la lista de clientes con `?q=`.
  */
 export function DashboardPanelTopBar({
   initialQ,
@@ -40,7 +39,7 @@ export function DashboardPanelTopBar({
       const t = next.trim();
       if (t) params.set("q", t);
       const qs = params.toString();
-      router.replace(qs ? `/dashboard?${qs}` : "/dashboard", { scroll: false });
+      router.replace(qs ? `/dashboard/clientes?${qs}` : "/dashboard/clientes", { scroll: false });
     },
     [router],
   );
@@ -75,7 +74,7 @@ export function DashboardPanelTopBar({
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar cliente, CUIT, comprobante…"
+          placeholder="Buscar cliente (abre listado)…"
           className="input-app h-11 w-full pl-10 pr-3 text-sm shadow-sm sm:pr-14 dark:border-slate-700 dark:bg-slate-900"
           autoComplete="off"
           aria-label="Buscar en el panel"

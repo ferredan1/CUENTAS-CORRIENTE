@@ -3,36 +3,12 @@ import { getServerUserId } from "@/lib/get-server-user-id";
 import { obtenerActividadReciente } from "@/services/dashboard-metrics";
 import { DashboardPanelTopBar } from "@/components/dashboard/DashboardPanelTopBar";
 import { DashboardPrimaryActions } from "@/components/dashboard/DashboardPrimaryActions";
-import { DashboardProveedoresPreview } from "@/components/dashboard/DashboardProveedoresPreview";
 import { ChequesBannerServer } from "./ChequesBannerServer";
 import { FacturasProveedorBannerServer } from "./FacturasProveedorBannerServer";
-import { listarClientesParaTabla, resumenCarteraPanel } from "@/services/clientes";
-import {
-  contarProveedores,
-  listarTopProveedoresConDeuda,
-  resumirProveedores,
-} from "@/services/proveedores";
+import { resumenCarteraPanel } from "@/services/clientes";
+import { contarProveedores, resumirProveedores } from "@/services/proveedores";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { ClienteTablaRow } from "@/components/clientes/ClientesTable";
-import { DashboardClientesClient } from "./DashboardClientesClient";
-
-function embedRow(
-  c: Awaited<ReturnType<typeof listarClientesParaTabla>>["clientes"][number],
-): ClienteTablaRow {
-  return {
-    id: c.id,
-    nombre: c.nombre,
-    tipo: c.tipo,
-    cuit: c.cuit ?? null,
-    telefono: c.telefono ?? null,
-    saldo: c.saldo,
-    deudaMas90: c.deudaMas90,
-    estadoCobranza: c.estadoCobranza,
-    ultimoMovimientoFecha: c.ultimoMovimientoFecha?.toISOString() ?? null,
-    obrasCount: c.obrasCount,
-  };
-}
 
 export default async function DashboardPage({
   searchParams,
@@ -43,35 +19,22 @@ export default async function DashboardPage({
   if (!userId) redirect("/login");
 
   const { q } = await searchParams;
-  const [carteraKpis, paginaClientes, actividad, proveedoresResumen, proveedoresCount, topProveedores] =
-    await Promise.all([
-      resumenCarteraPanel(),
-      listarClientesParaTabla({
-        busqueda: q?.trim() || undefined,
-        filtro: "todos",
-        orderBy: "nombre",
-        limit: 80,
-        cursor: null,
-      }),
-      obtenerActividadReciente(),
-      resumirProveedores(),
-      contarProveedores(),
-      listarTopProveedoresConDeuda(5),
-    ]);
+  const busqueda = q?.trim();
+  if (busqueda) {
+    redirect(`/dashboard/clientes?q=${encodeURIComponent(busqueda)}`);
+  }
 
-  const proveedoresPreview = topProveedores.map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    saldo: p.saldo,
-    ultimoMovimientoFecha: p.ultimoMovimientoFecha?.toISOString() ?? null,
-    vencimientoReferencia: p.vencimientoReferencia?.toISOString() ?? null,
-  }));
+  const [carteraKpis, actividad, proveedoresResumen, proveedoresCount] = await Promise.all([
+    resumenCarteraPanel(),
+    obtenerActividadReciente(),
+    resumirProveedores(),
+    contarProveedores(),
+  ]);
 
   const totalCartera = carteraKpis.totalCartera;
   const morosos = carteraKpis.morosos;
   const posicionNeta = totalCartera - proveedoresResumen.totalAPagar;
   const panelVacio = carteraKpis.clientesCount === 0 && proveedoresCount === 0;
-
   const fechaHoy = formatFechaLargaHoy();
 
   return (
@@ -87,18 +50,18 @@ export default async function DashboardPage({
             {fechaHoy}
           </time>
         </div>
-        <DashboardPanelTopBar initialQ={q?.trim() ?? ""}>
-          <DashboardPrimaryActions includeNuevoCliente={false} />
+        <DashboardPanelTopBar initialQ="">
+          <DashboardPrimaryActions />
         </DashboardPanelTopBar>
       </header>
 
       {panelVacio ? (
-        <div className="panel-empty-hint">
+        <div className="panel-empty-hint rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-10 dark:border-slate-700 dark:bg-slate-900/40">
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Sin datos cargados aún</p>
           <p className="mt-1 text-xs text-slate-500">
             Creá un cliente o un proveedor para ver métricas. Podés empezar por acá:
           </p>
-          <div className="toolbar-cluster mt-3">
+          <div className="toolbar-cluster mt-4">
             <Link href="/dashboard/clientes" className="btn-primary">
               Ir a clientes
             </Link>
@@ -117,123 +80,66 @@ export default async function DashboardPage({
 
       {!panelVacio ? (
         <section aria-labelledby="posicion-fin-heading" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="posicion-fin-heading" className="ui-label-strong text-slate-500">
-              Posición financiera
-            </h2>
-          </div>
+          <h2 id="posicion-fin-heading" className="ui-label-strong text-slate-500">
+            Posición financiera
+          </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="border-l-[4px] border-emerald-600 pl-3">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Posición neta
-                </p>
-                <p
-                  className={`mt-1 text-2xl font-bold tabular-nums tracking-tight ${
-                    posicionNeta >= 0 ? "text-slate-900 dark:text-slate-50" : "text-rose-700 dark:text-rose-300"
-                  }`}
-                >
-                  {formatMoneda(posicionNeta)}
-                </p>
-                <p className="mt-2 text-[0.7rem] leading-snug text-slate-500 dark:text-slate-400">
-                  Cartera a cobrar (solo cuentas deudoras) menos lo que debés a proveedores. Los saldos a favor del
-                  cliente no restan en este resumen: el «Saldo a cobrar» suma únicamente deudas; un anticipo o saldo a
-                  favor no baja ese total ni la posición neta de la misma forma que un pago que cancela deuda.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.7rem] font-medium">
-                  <Link href="/dashboard/clientes" className="text-emerald-700 hover:underline dark:text-emerald-400">
-                    Ver clientes →
-                  </Link>
-                  <Link href="/dashboard/proveedores" className="text-emerald-700 hover:underline dark:text-emerald-400">
-                    Ver proveedores →
-                  </Link>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950/50">
-              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-slate-500">Saldo a cobrar</p>
+            <div className="stat-kpi border-l-[4px] border-emerald-600 dark:border-emerald-500">
+              <p className="stat-kpi-label text-emerald-800 dark:text-emerald-400">Posición neta</p>
               <p
-                className={`mt-1 text-2xl font-bold tabular-nums ${
-                  totalCartera > 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-800 dark:text-slate-100"
+                className={`stat-kpi-value ${
+                  posicionNeta >= 0 ? "" : "text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                {formatMoneda(posicionNeta)}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Lo que te deben los clientes menos lo que debés a proveedores.
+              </p>
+            </div>
+
+            <Link
+              href="/dashboard/clientes"
+              className="stat-kpi border-l-[4px] border-rose-500 transition-shadow hover:shadow-md dark:border-rose-500"
+            >
+              <p className="stat-kpi-label">Me deben (clientes)</p>
+              <p
+                className={`stat-kpi-value ${
+                  totalCartera > 0 ? "text-rose-700 dark:text-rose-300" : ""
                 }`}
               >
                 {formatMoneda(totalCartera)}
               </p>
-              <span
-                className={`mt-3 inline-flex rounded-full px-2 py-0.5 text-[0.65rem] font-semibold ${
-                  morosos > 0 ? "bg-rose-100 text-rose-900 dark:bg-rose-950/50 dark:text-rose-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                }`}
-              >
-                {morosos} {morosos === 1 ? "cliente" : "clientes"}
-              </span>
-            </div>
+              {morosos > 0 ? (
+                <span className="mt-2 inline-flex rounded-full bg-rose-100 px-2 py-0.5 text-[0.65rem] font-semibold text-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+                  {morosos} con deuda
+                </span>
+              ) : (
+                <span className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">Ver clientes →</span>
+              )}
+            </Link>
+
             <Link
               href="/dashboard/proveedores"
-              className={`rounded-xl border p-4 shadow-sm transition-colors ${
-                proveedoresResumen.totalAPagar <= 0
-                  ? "border-slate-200/90 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:bg-slate-900/80"
-                  : "border-rose-200/80 bg-rose-50/40 hover:bg-rose-50/60 dark:border-rose-900/40 dark:bg-rose-950/20 dark:hover:bg-rose-950/30"
+              className={`stat-kpi border-l-[4px] transition-shadow hover:shadow-md ${
+                proveedoresResumen.totalAPagar > 0
+                  ? "border-amber-600 dark:border-amber-500"
+                  : "border-slate-300 dark:border-slate-600"
               }`}
             >
-              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-slate-500">A pagar proveedores</p>
+              <p className="stat-kpi-label">Debo (proveedores)</p>
               <p
-                className={`mt-1 text-2xl font-bold tabular-nums ${
-                  proveedoresResumen.totalAPagar <= 0
-                    ? "text-slate-800 dark:text-slate-100"
-                    : "text-rose-800 dark:text-rose-200"
+                className={`stat-kpi-value ${
+                  proveedoresResumen.totalAPagar > 0 ? "text-rose-800 dark:text-rose-200" : ""
                 }`}
               >
                 {formatMoneda(proveedoresResumen.totalAPagar)}
               </p>
-              <span
-                className={`mt-3 inline-flex rounded-full px-2 py-0.5 text-[0.65rem] font-semibold ${
-                  proveedoresResumen.totalAPagar <= 0
-                    ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                    : "bg-rose-100 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-                }`}
-              >
-                {proveedoresResumen.totalAPagar <= 0 ? "Sin deuda" : "Pendiente"}
-              </span>
+              <span className="mt-2 text-xs text-slate-500 dark:text-slate-400">Ver proveedores →</span>
             </Link>
           </div>
         </section>
       ) : null}
-
-      <div
-        className={`border-t border-slate-200/90 pt-8 dark:border-slate-800 ${!panelVacio ? "mt-2" : ""}`}
-      >
-        {/*
-          Misma fila del grid, mismo scroll de página que Clientes (sin sticky: el panel derecho no “flota” aparte).
-        */}
-        <div className="grid gap-6 overflow-visible lg:grid-cols-2 lg:items-start">
-          <section className="min-h-0 min-w-0 rounded-xl border border-slate-200/90 bg-white/90 shadow-sm dark:border-slate-800 dark:bg-slate-950/40">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
-              <div>
-                <h2 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">Clientes</h2>
-                <p className="mt-0.5 text-[0.7rem] text-slate-500">Vista previa · búsqueda y filtros</p>
-              </div>
-              <Link
-                href="/dashboard/clientes"
-                className="btn-secondary h-8 shrink-0 px-3 py-0 text-xs font-medium"
-              >
-                Ver todos →
-              </Link>
-            </div>
-            <div className="p-4 sm:p-5">
-              <DashboardClientesClient
-                initialQ={q?.trim() ?? ""}
-                initialFiltro="todos"
-                initialOrderBy="nombre"
-                initialClientes={paginaClientes.clientes.map(embedRow)}
-                initialNextCursor={paginaClientes.nextCursor}
-                showCargarPagoButton={false}
-                hideSearchBar
-              />
-            </div>
-          </section>
-          <DashboardProveedoresPreview proveedores={proveedoresPreview} />
-        </div>
-      </div>
 
       {!panelVacio ? (
         <section
@@ -245,8 +151,7 @@ export default async function DashboardPage({
               Alertas
             </h2>
             <p className="mt-1 max-w-3xl text-xs text-slate-500 dark:text-slate-400">
-              Se muestran solas cuando hay datos que las disparan (por ejemplo cheques próximos a vencer o facturas de
-              proveedor con vencimiento cercano). No requieren configuración manual.
+              Cheques por vencer, facturas de proveedor y otros avisos automáticos.
             </p>
           </div>
           <div className="space-y-3">
@@ -266,16 +171,25 @@ export default async function DashboardPage({
               <h2 id="actividad-reciente-heading" className="section-title">
                 Actividad reciente
               </h2>
-              <p className="mt-1 text-xs text-slate-400">Seguimiento de lo último registrado</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Últimos registros en el sistema</p>
+            </div>
+            <div className="toolbar-cluster text-xs">
+              <Link href="/dashboard/clientes" className="link-app font-medium">
+                Todos los clientes
+              </Link>
+              <span className="text-slate-300">·</span>
+              <Link href="/dashboard/proveedores" className="link-app font-medium">
+                Todos los proveedores
+              </Link>
             </div>
           </div>
-          <div className="card-compact space-y-3 opacity-[0.97]">
-            <ul className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
-              <li className="flex gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="w-9 shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="card-compact divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="space-y-0 text-sm text-slate-700 dark:text-slate-200">
+              <li className="flex gap-3 py-3 first:pt-0">
+                <span className="w-10 shrink-0 text-[0.65rem] font-bold uppercase tracking-wide text-slate-400">
                   Mov.
                 </span>
-                <span>
+                <span className="min-w-0">
                   {actividad.ultimoMovimiento ? (
                     <>
                       <span className="capitalize">{actividad.ultimoMovimiento.tipo}</span>
@@ -299,11 +213,11 @@ export default async function DashboardPage({
                   )}
                 </span>
               </li>
-              <li className="flex gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="w-9 shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-400">
+              <li className="flex gap-3 py-3">
+                <span className="w-10 shrink-0 text-[0.65rem] font-bold uppercase tracking-wide text-slate-400">
                   Prov.
                 </span>
-                <span>
+                <span className="min-w-0">
                   {actividad.ultimoMovimientoProveedor ? (
                     <>
                       <span className="capitalize">{actividad.ultimoMovimientoProveedor.tipo}</span>
@@ -327,11 +241,11 @@ export default async function DashboardPage({
                   )}
                 </span>
               </li>
-              <li className="flex gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="w-9 shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-400">
+              <li className="flex gap-3 py-3">
+                <span className="w-10 shrink-0 text-[0.65rem] font-bold uppercase tracking-wide text-slate-400">
                   PDF
                 </span>
-                <span>
+                <span className="min-w-0">
                   {actividad.ultimoPdf ? (
                     <>
                       {formatFechaCorta(actividad.ultimoPdf.createdAt)}
@@ -350,13 +264,14 @@ export default async function DashboardPage({
                   )}
                 </span>
               </li>
-              <li className="flex gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="w-9 shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-400">
-                  Cliente
+              <li className="flex gap-3 py-3">
+                <span className="w-10 shrink-0 text-[0.65rem] font-bold uppercase tracking-wide text-slate-400">
+                  Alta
                 </span>
-                <span>
+                <span className="min-w-0">
                   {actividad.ultimoCliente ? (
                     <>
+                      Cliente{" "}
                       <Link
                         href={`/dashboard/clientes/${actividad.ultimoCliente.id}`}
                         className="font-semibold text-emerald-800 hover:underline dark:text-emerald-400"
@@ -365,7 +280,7 @@ export default async function DashboardPage({
                       </Link>
                       <span className="text-slate-500 dark:text-slate-400">
                         {" "}
-                        · alta {formatFechaCorta(actividad.ultimoCliente.createdAt)}
+                        · {formatFechaCorta(actividad.ultimoCliente.createdAt)}
                       </span>
                     </>
                   ) : (
@@ -373,13 +288,14 @@ export default async function DashboardPage({
                   )}
                 </span>
               </li>
-              <li className="flex gap-2">
-                <span className="w-9 shrink-0 text-[0.65rem] font-semibold uppercase tracking-wide text-slate-400">
-                  Prov.
+              <li className="flex gap-3 py-3 last:pb-0">
+                <span className="w-10 shrink-0 text-[0.65rem] font-bold uppercase tracking-wide text-slate-400">
+                  Alta
                 </span>
-                <span>
+                <span className="min-w-0">
                   {actividad.ultimoProveedor ? (
                     <>
+                      Proveedor{" "}
                       <Link
                         href={`/dashboard/proveedores/${actividad.ultimoProveedor.id}`}
                         className="font-semibold text-amber-900 hover:underline dark:text-amber-200"
@@ -388,7 +304,7 @@ export default async function DashboardPage({
                       </Link>
                       <span className="text-slate-500 dark:text-slate-400">
                         {" "}
-                        · alta {formatFechaCorta(actividad.ultimoProveedor.createdAt)}
+                        · {formatFechaCorta(actividad.ultimoProveedor.createdAt)}
                       </span>
                     </>
                   ) : (
