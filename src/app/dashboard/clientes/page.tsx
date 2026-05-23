@@ -5,6 +5,7 @@ import {
   parseFiltroClientesTabla,
   parseOrdenClientesTabla,
 } from "@/services/clientes";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardClientesClient } from "../DashboardClientesClient";
 import { NuevoClienteToggle } from "./NuevoClienteToggle";
@@ -54,7 +55,15 @@ export default async function ClientesPage({
             Buscá, filtrá y abrí cada cuenta con un clic. Saldo en rojo si te deben; en verde si tienen saldo a favor.
           </p>
         </div>
-        <NuevoClienteToggle />
+        <div className="toolbar-cluster shrink-0">
+          <Link href="/dashboard/upload" className="btn-secondary">
+            Nueva venta
+          </Link>
+          <Link href="/dashboard/carga" className="btn-tertiary">
+            Registrar cobro
+          </Link>
+          <NuevoClienteToggle />
+        </div>
       </header>
 
       <DashboardClientesClient

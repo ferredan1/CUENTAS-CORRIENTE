@@ -5,6 +5,7 @@ import { formatFechaCorta, formatMoneda } from "@/lib/format";
 import { acumularPorTipo, saldoDesdeTotalesPorTipo, totalesPendientesDesdeFilas } from "@/domain/saldos";
 import type { TipoMovimiento } from "@/types/domain";
 import Link from "next/link";
+import { ClienteVentasAccionesBar } from "@/components/clientes/ClienteVentasAccionesBar";
 import { ModalAplicarPago } from "@/components/pagos/ModalAplicarPago";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -745,7 +746,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
               <div className="px-2 pb-2">
                 <button
                   type="button"
-                  className="btn-tertiary h-7 px-2 py-0 text-[0.65rem]"
+                  className="btn-link h-7 px-2 py-0 text-[0.65rem] no-underline hover:underline"
                   onClick={() => {
                     setMarcarPagoMedio("efectivo");
                     setMarcarPagoChequeBanco("");
@@ -1002,13 +1003,30 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
       );
     }
 
-    const cargaHref =
-      todoCliente || sinObra
-        ? `/dashboard/carga?clienteId=${clienteId}`
-        : `/dashboard/carga?clienteId=${clienteId}&obraId=${obraId}`;
+    const showVentasBar = todoCliente || sinObra || Boolean(obraId);
 
     return (
       <div className="space-y-4">
+        {showVentasBar ? (
+          <ClienteVentasAccionesBar
+            clienteId={clienteId}
+            obraId={sinObra ? null : obraId ?? null}
+            gridExtras={
+              !sinObra
+                ? {
+                    showChequeCols,
+                    onToggleChequeCols: () => setShowChequeCols((v) => !v),
+                    showNotasCols,
+                    onToggleNotasCols: () => setShowNotasCols((v) => !v),
+                    showExtraMobileCols,
+                    onToggleExtraMobileCols: () => setShowExtraMobileCols((v) => !v),
+                    onPagoParcial: () => setModalPagoParcialOpen(true),
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-wrap items-end gap-3">
             <div>
@@ -1044,8 +1062,8 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                 ))}
               </select>
             </div>
-            <button type="button" onClick={() => void load()} className="btn-secondary">
-              Aplicar
+            <button type="button" onClick={() => void load()} className="btn-tertiary">
+              Aplicar filtros
             </button>
             {todoCliente ? (
               <label className="min-w-[min(100%,14rem)] flex-1 sm:max-w-md">
@@ -1100,49 +1118,6 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                 </span>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => setShowChequeCols((v) => !v)}
-              className={`btn-secondary text-sm ${showChequeCols ? "ring-2 ring-amber-200/80" : ""}`}
-              title="Datos de cheque (medio, número, vencimiento, recepción)"
-            >
-              {showChequeCols ? "Ocultar datos de cheque" : "Mostrar datos de cheque"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowExtraMobileCols((v) => !v)}
-              className="btn-secondary text-sm xl:hidden"
-              title="Columnas extra en mobile"
-            >
-              {showExtraMobileCols ? "Mostrar menos" : "Mostrar más"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowNotasCols((v) => !v)}
-              className={`btn-secondary text-sm ${showNotasCols ? "ring-2 ring-emerald-200/80" : ""}`}
-              title="Notas por fila"
-            >
-              {showNotasCols ? "Ocultar notas" : "Mostrar notas"}
-            </button>
-            {!sinObra ? (
-              <Link
-                href={cargaHref}
-                className="btn-primary text-sm"
-                title="Registrar cobro del cliente (efectivo, transferencia, tarjeta o cheque)"
-              >
-                Registrar movimiento
-              </Link>
-            ) : null}
-            {!sinObra ? (
-              <button
-                type="button"
-                className="btn-secondary text-sm"
-                title="Registrar un cobro e imputarlo a una o varias ventas con montos parciales"
-                onClick={() => setModalPagoParcialOpen(true)}
-              >
-                Pago parcial / imputar
-              </button>
-            ) : null}
           </div>
         </div>
 
@@ -1254,7 +1229,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
                   disabled={bulkLoading}
                   onClick={() => void bulkDeleteSelected()}
                 >
-                  {bulkLoading ? "Eliminando…" : "Confirmar"}
+                  {bulkLoading ? "Eliminando…" : "Confirmar eliminar"}
                 </button>
                 <button
                   type="button"
@@ -1268,7 +1243,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
             ) : (
               <button
                 type="button"
-                className="btn-secondary text-xs text-rose-700 ring-rose-200 hover:bg-rose-50"
+                className="btn-tertiary text-xs text-rose-700 hover:bg-rose-50"
                 disabled={bulkLoading}
                 onClick={() => {
                   setBulkDevolucionOpen(false);
@@ -1281,7 +1256,7 @@ export function ObraMovimientosClient(props: ObraMovimientosClientProps) {
             {selectedVentasDevolvibles.length > 0 ? (
               <button
                 type="button"
-                className="btn-secondary text-xs text-amber-900 ring-amber-200 hover:bg-amber-50"
+                className="btn-secondary text-xs"
                 disabled={bulkLoading}
                 onClick={() => {
                   setBulkDeleteConfirm(false);

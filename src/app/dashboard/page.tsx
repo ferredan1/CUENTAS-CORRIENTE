@@ -61,18 +61,15 @@ export default async function DashboardPage({
           <p className="mt-1 text-xs text-slate-500">
             Creá un cliente o un proveedor para ver métricas. Podés empezar por acá:
           </p>
-          <div className="toolbar-cluster mt-4">
-            <Link href="/dashboard/clientes" className="btn-primary">
-              Ir a clientes
+          <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <Link href="/dashboard/upload" className="btn-primary">
+              Nueva venta (PDF)
             </Link>
-            <Link href="/dashboard/proveedores" className="btn-secondary">
-              Ir a proveedores
-            </Link>
-            <Link href="/dashboard/upload" className="btn-tertiary">
-              Nueva venta
-            </Link>
-            <Link href="/dashboard/carga" className="btn-tertiary">
+            <Link href="/dashboard/carga" className="btn-secondary">
               Registrar cobro
+            </Link>
+            <Link href="/dashboard/clientes" className="btn-link">
+              Crear primer cliente →
             </Link>
           </div>
         </div>

@@ -257,7 +257,7 @@ export function DashboardClientesClient({
                 </button>
               ) : null}
               {showCargarPagoButton ? (
-                <Link href="/dashboard/carga" className="btn-primary">
+                <Link href="/dashboard/carga" className="btn-tertiary">
                   Registrar cobro
                 </Link>
               ) : null}

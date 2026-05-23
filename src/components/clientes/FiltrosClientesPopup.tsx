@@ -54,7 +54,7 @@ export function FiltrosClientesPopup({ filtro, orderBy, onApply, disabled }: Pro
     <>
       <button
         type="button"
-        className="btn-secondary relative"
+        className="btn-tertiary relative"
         disabled={disabled}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
@@ -125,7 +125,7 @@ export function FiltrosClientesPopup({ filtro, orderBy, onApply, disabled }: Pro
             <button type="button" className="btn-tertiary" onClick={limpiar}>
               Limpiar filtros
             </button>
-            <button type="button" className="btn-primary" onClick={aplicar}>
+            <button type="button" className="btn-secondary" onClick={aplicar}>
               Aplicar
             </button>
           </div>
