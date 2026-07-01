@@ -175,8 +175,8 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
         <span className="text-slate-600 dark:text-slate-300">{c.nombre}</span>
       </nav>
 
-      <header className="flex flex-col gap-5 border-b border-slate-200/80 pb-6 lg:flex-row lg:items-start lg:justify-between dark:border-slate-800">
-        <div className="min-w-0 flex-1 space-y-3">
+      <header className="flex flex-col gap-5 border-b border-slate-200/80 pb-6 lg:flex-row lg:items-start lg:justify-between lg:gap-8 dark:border-slate-800">
+        <div className="min-w-0 flex-1 space-y-3 lg:min-w-[min(100%,28rem)]">
           <h1 className="page-title truncate">{c.nombre}</h1>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="capitalize">{c.tipo}</span>
@@ -206,7 +206,12 @@ export function ClienteFichaClient({ c }: { c: ClienteFichaDTO }) {
             </p>
           </div>
         </div>
-        <ClienteAccionesMenu clienteId={c.id} nombre={c.nombre} saldo={c.saldo} />
+        <ClienteAccionesMenu
+          clienteId={c.id}
+          nombre={c.nombre}
+          saldo={c.saldo}
+          className="lg:pt-1"
+        />
       </header>
 
       <div className="sticky-mobile-tabs">

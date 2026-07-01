@@ -34,17 +34,17 @@ export function ClienteAccionesMenu({ clienteId, nombre, saldo, className = "" }
   }, [masOpen]);
 
   return (
-    <div className={`toolbar-responsive hidden lg:flex ${className}`}>
+    <div className={`toolbar-cluster hidden shrink-0 lg:flex ${className}`}>
       <Link href={`/dashboard/upload?clienteId=${clienteId}`} className="btn-primary">
         Nueva venta
       </Link>
       <Link href={cargaBase} className="btn-secondary">
         Registrar cobro
       </Link>
-      <div ref={wrapRef} className="relative w-full sm:w-auto">
+      <div ref={wrapRef} className="relative shrink-0">
         <button
           type="button"
-          className="btn-tertiary w-full sm:w-auto"
+          className="btn-tertiary"
           aria-expanded={masOpen}
           aria-haspopup="menu"
           aria-controls={menuId}
@@ -164,7 +164,10 @@ export function ClienteAccionesMobileDock({
           </div>
         </div>
       ) : null}
-      <nav className="mobile-action-dock grid grid-cols-3 gap-2" aria-label="Acciones rápidas del cliente">
+      <nav
+        className="mobile-action-dock grid grid-cols-3 gap-2 lg:hidden"
+        aria-label="Acciones rápidas del cliente"
+      >
         <Link
           href={`/dashboard/upload?clienteId=${clienteId}`}
           className="btn-primary min-h-11 py-2.5 text-xs font-semibold"

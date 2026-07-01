@@ -86,7 +86,7 @@ export function DashboardPanelTopBar({
           ⌘K
         </span>
       </div>
-      <div className="toolbar-responsive w-full lg:max-w-none">{children}</div>
+      <div className="toolbar-responsive shrink-0">{children}</div>
     </div>
   );
 }

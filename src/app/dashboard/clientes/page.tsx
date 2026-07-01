@@ -48,14 +48,14 @@ export default async function ClientesPage({
 
   return (
     <div className="page-shell space-y-6">
-      <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
-        <div>
+      <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 md:flex-row md:flex-wrap md:items-end md:justify-between dark:border-slate-800">
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Clientes</h1>
           <p className="page-subtitle-quiet max-w-xl">
             Buscá, filtrá y abrí cada cuenta con un clic. Saldo en rojo si te deben; en verde si tienen saldo a favor.
           </p>
         </div>
-        <div className="toolbar-responsive w-full sm:shrink-0">
+        <div className="toolbar-responsive shrink-0">
           <Link href="/dashboard/upload" className="btn-secondary">
             Nueva venta
           </Link>

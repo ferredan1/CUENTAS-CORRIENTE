@@ -7,7 +7,7 @@ export function DashboardPrimaryActions({
   includeNuevoCliente?: boolean;
 }) {
   return (
-    <div className="toolbar-responsive w-full sm:w-auto">
+    <div className="toolbar-responsive">
       <Link href="/dashboard/upload" className="btn-primary">
         Nueva venta
       </Link>
