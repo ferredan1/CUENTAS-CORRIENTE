@@ -23,9 +23,12 @@ const nextConfig: NextConfig = {
     "pg",
     "prisma",
     "pdf-parse",
+    "pdfjs-dist",
     "pdfkit",
   ],
   outputFileTracingIncludes: {
+    "/api/extraer-pdf/route": ["./node_modules/pdf-parse/**", "./node_modules/pdfjs-dist/**"],
+    "/api/upload/route": ["./node_modules/pdf-parse/**", "./node_modules/pdfjs-dist/**"],
     "/api/clientes/[id]/estado-cuenta/pdf/route": [
       "./node_modules/pdfkit/js/data/**",
       "./node_modules/pdfkit/js/**",
