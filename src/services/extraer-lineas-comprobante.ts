@@ -187,7 +187,7 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       idx--;
       continue;
     }
-    if (esLineaSoloImportesDux(raw) || esLineaItemDuxPegada(raw)) return null;
+    if (esLineaSoloImportesDux(raw) || esLineaItemDuxCompleto(raw)) return null;
     const tr = raw.trim();
     // «F045» / «3568» tienen < 5 caracteres pero no son encabezados
     if (lineaPareceEncabezadoOlegal(raw) && !lineaPareceSoloCodigoInterno(tr)) {
@@ -205,7 +205,7 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       const prev = lineas[k]!;
       if (!prev.trim()) continue;
       if (lineaPareceEncabezadoOlegal(prev)) break;
-      if (esLineaSoloImportesDux(prev) || esLineaItemDuxPegada(prev)) break;
+      if (esLineaSoloImportesDux(prev) || esLineaItemDuxCompleto(prev)) break;
       trimmed = `${prev.trim()} ${trimmed}`;
       idx = k;
       break;
@@ -222,8 +222,8 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       j--;
       continue;
     }
-    /** Renglón anterior ya es un ítem completo (pegado): la descripción de este no sigue hacia arriba. */
-    if (esLineaSoloImportesDux(rawA) || esLineaItemDuxPegada(rawA)) break;
+    /** Renglón anterior ya es un ítem completo: la descripción de este no sigue hacia arriba. */
+    if (esLineaSoloImportesDux(rawA) || esLineaItemDuxCompleto(rawA)) break;
     // Encabezados largos cortan; líneas muy cortas no (p. ej. «ET-») para no cortar envoltorio
     if (lineaPareceEncabezadoOlegal(rawA) && above.length >= 8) break;
 
@@ -424,8 +424,12 @@ function parseItemDuxLineaPegada(
   return null;
 }
 
-function esLineaItemDuxPegada(line: string): boolean {
-  return parseItemDuxLineaPegada(line) !== null;
+/**
+ * Renglón que ya es un ítem completo (descripción + importes en la misma línea, pegados o con espacios).
+ * Sirve de tope al buscar hacia arriba la descripción de un ítem partido en varias líneas.
+ */
+function esLineaItemDuxCompleto(line: string): boolean {
+  return parseItemDuxLineaPegada(line) !== null || parseItemDuxLineaUnica(line) !== null;
 }
 
 /**
@@ -454,10 +458,11 @@ export function extraerItemsFormatoDux(
   for (let i = 0; i < lineas.length; i++) {
     const numLine = lineas[i]!;
 
-    /** Renglón completo pegado (descripción + código + importes en la misma línea). */
-    const itemPegado = parseItemDuxLineaPegada(numLine, inferirOpts);
-    if (itemPegado) {
-      agregar(itemPegado);
+    /** Renglón completo (descripción + importes en la misma línea), pegado o con espacios. */
+    const itemLinea =
+      parseItemDuxLineaPegada(numLine, inferirOpts) ?? parseItemDuxLineaUnica(numLine, inferirOpts);
+    if (itemLinea) {
+      agregar(itemLinea);
       if (items.length >= 500) return items;
       continue;
     }
@@ -513,13 +518,6 @@ export function extraerItemsFormatoDux(
       if (item) agregar(item);
       if (items.length >= 500) return items;
     }
-  }
-
-  for (const line of lineas) {
-    if (!line) continue;
-    const item = parseItemDuxLineaUnica(line, inferirOpts);
-    if (item) agregar(item);
-    if (items.length >= 500) break;
   }
 
   return items;

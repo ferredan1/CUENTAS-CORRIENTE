@@ -379,6 +379,34 @@ TOTAL:$ 97.050,00
     expect(total).toBeCloseTo(97050, 2);
   });
 
+  it("Dux: renglones completos con espacios + ítem partido en dos líneas (Orlandi / pdfjs-dist)", () => {
+    const texto = `
+COMPROBANTE
+N°: 00006-00000787
+Descripción Cant. P. Unit.
+%
+Desc.
+Subtotal
+CAÑO PN20 20MM REDECO 134012 6,00 6.550,00 0,00 39.300,00
+TEE FUSION NORMAL 20 REDECO 38104 1,00 500,00 0,00 500,00
+SX 6 EN BALDE 616283 10,00 45,00 0,00 450,00
+TORNILLO AUTOP. R. ANCHA PUNTA AGUJA 6 X 1 1/4" CAJA X 500 U. / (NEBRASKA)
+NETMRG06032
+10,00 25,00 0,00 250,00
+PRECINTO TACSA 400 X 7.6 MM NEGRO 21690 30,00 250,00 0,00 7.500,00
+SUBTOTAL: $ 47.800,00
+`.trim();
+    const items = extraerItemsDelTextoComprobante(texto, { catalogoProductos: null });
+    expect(items.map((it) => it.descripcion)).toEqual([
+      "CAÑO PN20 20MM REDECO 134012",
+      "TEE FUSION NORMAL 20 REDECO 38104",
+      "SX 6 EN BALDE 616283",
+      'TORNILLO AUTOP. R. ANCHA PUNTA AGUJA 6 X 1 1/4" CAJA X 500 U. / (NEBRASKA) NETMRG06032',
+      "PRECINTO TACSA 400 X 7.6 MM NEGRO 21690",
+    ]);
+    expect(items[3]).toMatchObject({ cantidad: 10, precioUnitario: 25 });
+  });
+
   it("no toma 'Nº 40-4' de descripción como comprobante válido", () => {
     const texto = `
 COMPROBANTE
