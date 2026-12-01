@@ -334,6 +334,51 @@ DESCARGA APOYO TIPO ROCA NACIONAL 332062
     expect(itemsSeg.length).toBeGreaterThan(0);
   });
 
+  it("Dux: renglones con descripción + código + importes todo pegado (Orlandi / pdf-parse)", () => {
+    const texto = `
+COMPROBANTE
+N°: 00006-00000787
+FECHA: 03/11/2026
+DescripciónCant.P. Unit.
+%
+Desc.
+Subtotal
+CAÑO PN20 20MM REDECO 1340126,006.550,000,0039.300,00
+TEE FUSION NORMAL 20 REDECO 381041,00500,000,00500,00
+CODO FUSION 20 RH 1/2 REDECO 381442,002.650,000,005.300,00
+CODO FUSION NORMAL 20 A 90 REDECO 3809215,00400,000,006.000,00
+UNION FUSION NORMAL 20 REDECO 380986,00300,000,001.800,00
+TACSA CINTA DE ALUMINIO X 25 MTS. 8751,0011.450,000,0011.450,00
+GRAMPA 1/2 OMEGA 1/2 21400910,00200,000,002.000,00
+SX 6 EN BALDE 61628310,0045,000,00450,00
+TORNILLO AUTOP. R. ANCHA PUNTA AGUJA 6 X 1 1/4" CAJA X 500 U. / (NEBRASKA)
+NETMRG06032
+10,0025,000,00250,00
+PRECINTO TACSA 400 X 7.6 MM NEGRO 2169030,00250,000,007.500,00
+TUBO H 20 X 3/4 ACQUA SYSTEM 360571,006.200,000,006.200,00
+FLOTANTE CON BOYA 1/2 CON CUERPO DE RESINA Y VARILLA BRONCE RAO 4508231,0016.300,000,0016.300,00
+SUBTOTAL:$ 97.050,00
+DESCUENTO:$ 0,00
+TOTAL:$ 97.050,00
+`.trim();
+    const items = extraerItemsDelTextoComprobante(texto, { catalogoProductos: null });
+    expect(items).toHaveLength(12);
+    expect(items[0]).toMatchObject({
+      descripcion: "CAÑO PN20 20MM REDECO 134012",
+      cantidad: 6,
+      precioUnitario: 6550,
+    });
+    const codo90 = items.find((it) => it.descripcion.includes("A 90"));
+    expect(codo90).toMatchObject({ cantidad: 15, precioUnitario: 400 });
+    const tornillo = items.find((it) => it.descripcion.startsWith("TORNILLO"));
+    expect(tornillo!.descripcion).toBe(
+      'TORNILLO AUTOP. R. ANCHA PUNTA AGUJA 6 X 1 1/4" CAJA X 500 U. / (NEBRASKA) NETMRG06032',
+    );
+    expect(tornillo).toMatchObject({ cantidad: 10, precioUnitario: 25 });
+    const total = items.reduce((acc, it) => acc + it.cantidad * (it.precioUnitario ?? 0), 0);
+    expect(total).toBeCloseTo(97050, 2);
+  });
+
   it("no toma 'Nº 40-4' de descripción como comprobante válido", () => {
     const texto = `
 COMPROBANTE

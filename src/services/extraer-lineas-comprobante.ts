@@ -187,7 +187,7 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       idx--;
       continue;
     }
-    if (esLineaSoloImportesDux(raw)) return null;
+    if (esLineaSoloImportesDux(raw) || esLineaItemDuxPegada(raw)) return null;
     const tr = raw.trim();
     // «F045» / «3568» tienen < 5 caracteres pero no son encabezados
     if (lineaPareceEncabezadoOlegal(raw) && !lineaPareceSoloCodigoInterno(tr)) {
@@ -205,7 +205,7 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       const prev = lineas[k]!;
       if (!prev.trim()) continue;
       if (lineaPareceEncabezadoOlegal(prev)) break;
-      if (esLineaSoloImportesDux(prev)) break;
+      if (esLineaSoloImportesDux(prev) || esLineaItemDuxPegada(prev)) break;
       trimmed = `${prev.trim()} ${trimmed}`;
       idx = k;
       break;
@@ -222,7 +222,8 @@ function recolectarBloqueDescripcion(lineas: string[], idxImportes: number): str
       j--;
       continue;
     }
-    if (esLineaSoloImportesDux(rawA)) break;
+    /** Renglón anterior ya es un ítem completo (pegado): la descripción de este no sigue hacia arriba. */
+    if (esLineaSoloImportesDux(rawA) || esLineaItemDuxPegada(rawA)) break;
     // Encabezados largos cortan; líneas muy cortas no (p. ej. «ET-») para no cortar envoltorio
     if (lineaPareceEncabezadoOlegal(rawA) && above.length >= 8) break;
 
@@ -355,6 +356,78 @@ function parseItemDuxLineaUnica(
   return null;
 }
 
+/** Monto AR completo (después de la cantidad): «6.550,00», «0,00», «39.300,00». */
+const RE_MONTO_AR_EXACTO = /^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/;
+
+/** Cantidad válida como sufijo del primer bloque: «6», «15», «1.000». */
+const RE_CANT_ENTERA_EXACTA = /^(?:[1-9]\d{0,2}(?:\.\d{3})+|[1-9]\d{0,4})$/;
+
+/**
+ * Renglón Dux con todo pegado (pdf-parse sin espacios entre columnas):
+ * «CAÑO PN20 20MM REDECO 1340126,006.550,000,0039.300,00»
+ *  = descripción «… REDECO» + código «134012» + cant «6,00» + P.U. + % desc + subtotal.
+ * El código queda pegado a la cantidad: se separa probando qué cantidad cuadra con P.U. × cant ≈ subtotal.
+ * Soporta 4 montos (cant, P.U., %, subt.) o 6 (Factura A: … , % IVA, subt. c/IVA).
+ */
+function parseItemDuxLineaPegada(
+  lineRaw: string,
+  inferirOpts?: OpcionesInferirCodigo,
+): ItemExtraido | null {
+  const line = lineRaw.trim();
+  const m = line.match(/^(.*?)(\d[\d.,]*,\d{2})$/);
+  if (!m) return null;
+  const textoDesc = m[1]!.trim();
+  const cola = m[2]!;
+  if (!textoDesc || !/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(textoDesc)) return null;
+  if (lineaPareceEncabezadoOlegal(textoDesc)) return null;
+
+  const piezas = cola.match(/[\d.]+,\d{2}/g);
+  if (!piezas || piezas.join("") !== cola) return null;
+  if (piezas.length !== 4 && piezas.length !== 6) return null;
+  const montos = piezas.slice(1);
+  if (!montos.every((p) => RE_MONTO_AR_EXACTO.test(p))) return null;
+
+  const [mPu, mPct, mSub] = montos as [string, string, string];
+  const mSubIva = piezas.length === 6 ? montos[4] : undefined;
+  const pu = parseNumeroArg(mPu);
+  const pct = parseNumeroArg(mPct);
+  const sub = parseNumeroArg(mSub);
+  if (![pu, pct, sub].every(Number.isFinite)) return null;
+
+  const primera = piezas[0]!;
+  const coma = primera.lastIndexOf(",");
+  const entero = primera.slice(0, coma);
+  const decimales = primera.slice(coma);
+  const tolerancia = Math.max(1, Math.abs(sub) * 0.005);
+
+  /** Sufijo más corto del bloque que, como cantidad, cuadra con el subtotal; el resto es el código. */
+  for (let largo = 1; largo <= entero.length; largo++) {
+    const cantTxt = entero.slice(entero.length - largo);
+    const codigo = entero.slice(0, entero.length - largo);
+    if (!RE_CANT_ENTERA_EXACTA.test(cantTxt)) continue;
+    if (codigo.includes(".") || codigo.startsWith(".")) continue;
+    const cant = parseNumeroArg(`${cantTxt}${decimales}`);
+    if (!Number.isFinite(cant) || cant <= 0) continue;
+    const esperado = cant * pu * (1 - pct / 100);
+    if (Math.abs(esperado - sub) > tolerancia) continue;
+    const descripcion = codigo ? `${textoDesc} ${codigo}` : textoDesc;
+    return construirItemDuxDesdeMatchImportes(
+      descripcion,
+      `${cantTxt}${decimales}`,
+      mPu,
+      mPct,
+      mSub,
+      inferirOpts,
+      mSubIva,
+    );
+  }
+  return null;
+}
+
+function esLineaItemDuxPegada(line: string): boolean {
+  return parseItemDuxLineaPegada(line) !== null;
+}
+
 /**
  * Parser para comprobantes tipo Dux: la línea anterior a "1,0018.950,00..." es la descripción,
  * o la misma línea con espacios entre cantidad / P.U. / % / subtotal.
@@ -380,6 +453,14 @@ export function extraerItemsFormatoDux(
 
   for (let i = 0; i < lineas.length; i++) {
     const numLine = lineas[i]!;
+
+    /** Renglón completo pegado (descripción + código + importes en la misma línea). */
+    const itemPegado = parseItemDuxLineaPegada(numLine, inferirOpts);
+    if (itemPegado) {
+      agregar(itemPegado);
+      if (items.length >= 500) return items;
+      continue;
+    }
 
     const m4 = numLine.match(RE_DUX_LINEA_IMPORTES);
     if (m4) {
